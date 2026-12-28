@@ -65,7 +65,19 @@ export function benchWorld(): World {
         h.fish = 400;
         h.pottery = 200;
         h.papyrus = 200;
+        h.priest = h.healer = state.tick;
         n++;
+      }
+    }
+  }
+  // Un puits près de chaque maison à sec : la ville reste stable pendant toute la mesure.
+  for (const b of [...state.buildings]) {
+    if (!b.house || w.hasWater(b)) continue;
+    search: for (let y = b.y - 3; y <= b.y + 4; y++) {
+      for (let x = b.x - 3; x <= b.x + 4; x++) {
+        if (!free(x, y, 1)) continue;
+        w.addBuilding('well', x, y);
+        break search;
       }
     }
   }

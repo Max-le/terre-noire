@@ -136,7 +136,7 @@ export function Bench({ game }: { game: Game }) {
     }
   };
 
-  if (phase === 'running') return <div class="bench-live sheet" data-testid="bench-live">Mesure en cours, encore {left} s. Ne touchez à rien.</div>;
+  if (phase === 'running') return <div class="bench-live" data-testid="bench-live">Mesure en cours, encore {left} s. Ne touchez à rien.</div>;
   return (
     <main class="bench">
       <section class="sheet" data-testid="bench">

@@ -460,7 +460,7 @@ button.link svg { width: 13px; height: 13px; }
 .bench button.primary { background: var(--lapis); border-color: var(--lapis-dark); color: var(--ivory); }
 .bench input, .bench textarea { width: 100%; font: inherit; color: inherit; padding: 7px 9px; border: 1px solid #8d744a; border-radius: 3px; background: #fbf4e2; }
 .bench textarea { font-size: 12px; resize: vertical; }
-#ui > .bench-live { position: absolute; left: 50%; top: 12px; translate: -50% 0; padding: 6px 14px; pointer-events: none; }
+#ui > .bench-live { position: absolute; left: 50%; top: 12px; translate: -50% 0; padding: 7px 16px; pointer-events: none; border-radius: 3px; background: rgb(43 33 26 / .92); color: var(--ivory); }
 
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { animation: none !important; transition: none !important; }
