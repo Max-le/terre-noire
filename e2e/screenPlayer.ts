@@ -1,17 +1,21 @@
 import type { Page } from '@playwright/test';
-import type { BuildingType } from '../src/data/buildings';
+import { BUILDINGS, type BuildingType } from '../src/data/buildings';
 import type { Command } from '../src/sim/commands';
 import { GOOD_TEXT } from '../src/text/fr';
 import type { Planner, Step } from '../tests/plans';
 import type { Driver } from './driver';
 
 /**
- * Suit un plan de mission par l'interface : lit la barre du haut, clique sur les boutons et la carte,
- * répond aux rencontres. Aucun accès à l'état du jeu.
+ * Suit un plan de mission par l'interface : lit la barre du haut et les annonces, clique sur les boutons
+ * et la carte, répond aux rencontres, rebâtit ce qui brûle. Aucun accès à l'état du jeu.
  */
 export class ScreenPlayer implements Planner {
   readonly s = { money: 0, stats: { population: 0, lastHarvest: 0, workers: 0, jobs: 0 } };
   private todo: (() => Promise<void>)[] = [];
+  private readonly placed: { building: BuildingType; x: number; y: number }[] = [];
+  /** Ruines à relever dès que le trésor le permet, et annonces déjà lues. */
+  private readonly ruins: { building: BuildingType; x: number; y: number }[] = [];
+  private readonly heard = new Set<string>();
 
   private readonly page: Page;
   private readonly d: Driver;
@@ -26,6 +30,7 @@ export class ScreenPlayer implements Planner {
   }
 
   put(building: BuildingType, ...cells: [number, number][]): void {
+    for (const [x, y] of cells) this.placed.push({ building, x, y });
     this.todo.push(() => this.d.build(building, ...cells));
   }
 
@@ -67,6 +72,47 @@ export class ScreenPlayer implements Planner {
     if (year > 1 || month > 10) this.s.stats.lastHarvest = 1;
   }
 
+  /** Une annonce d'incendie : un clic dessus amène la vue sur les ruines. */
+  private async listen(): Promise<void> {
+    const news = this.page.getByTestId('messages').getByRole('button').filter({ hasText: 'il ne reste que des ruines' });
+    for (let i = 0; i < (await news.count()); i++) {
+      const text = await news.nth(i).innerText();
+      await news.nth(i).click();
+      // L'annonce centre la vue une case en dessous du coin du bâtiment.
+      const [u, v] = await this.d.center();
+      const id = `${text}@${u},${v}`;
+      if (this.heard.has(id)) continue;
+      this.heard.add(id);
+      const lost = this.placed.find((p) => p.x === u - 1 && p.y === v - 1);
+      if (lost) this.ruins.push(lost);
+    }
+  }
+
+  /** Déblaie et rebâtit, une ruine à la fois. */
+  private async rebuild(log: (line: string) => void): Promise<void> {
+    const next = this.ruins[0];
+    if (!next || this.s.money < BUILDINGS[next.building].cost + 50) return;
+    this.ruins.shift();
+    const { building, x, y } = next;
+    const far = BUILDINGS[building].size - 1;
+    log(`rebâtit : ${building} en ${x},${y}`);
+    await this.d.speed(0);
+    await this.d.demolish([x, y], [x + far, y + far]);
+    await this.d.build(building, [x, y]);
+    await this.d.putAway();
+    await this.d.speed(3);
+  }
+
+  /** Bilan écrit à chaque nouvel an, pour voir tout de suite une partie qui n'avance plus. */
+  private async review(log: (line: string) => void): Promise<void> {
+    const { year } = await this.d.date();
+    if (this.heard.has(`an ${year}`)) return;
+    this.heard.add(`an ${year}`);
+    const goals = this.page.locator('.goals li');
+    const list = (await goals.count()) ? (await goals.allInnerTexts()).map((t) => t.replace(/\s*\n\s*/g, ' : ')).join(' | ') : '';
+    log(`bilan au début de l’an ${year} : ${this.s.stats.population} habitants, ${this.s.money} debens | ${list}`);
+  }
+
   /** Joue jusqu'à la fin. Renvoie « won » ou « lost ». */
   async play(plan: Step[], log: (line: string) => void): Promise<string> {
     const steps = [...plan];
@@ -74,6 +120,9 @@ export class ScreenPlayer implements Planner {
     const meeting = this.page.getByTestId('answer-0');
     while (!(await outcome.count())) {
       await this.look();
+      await this.review(log);
+      await this.listen();
+      await this.rebuild(log);
       if (steps[0]?.when()) {
         const step = steps.shift()!;
         const { year, month } = await this.d.date();

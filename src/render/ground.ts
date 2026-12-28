@@ -108,6 +108,55 @@ const smooth = (a: number, b: number, v: number): number => {
   return t * t * (3 - 2 * t);
 };
 
+/** Échantillons de dune par case. Assez pour des crêtes douces, bien moins que de pixels. */
+const DUNE_STEP = 8;
+
+/** Distance de chaque point de la grille au point marqué le plus proche, en cases (deux passes). */
+function distanceTo(mask: Float32Array, S: number): Float32Array {
+  const d = Float32Array.from(mask, (v) => (v ? 0 : 99));
+  const relax = (i: number, j: number, cost: number): void => {
+    if (d[j]! + cost < d[i]!) d[i] = d[j]! + cost;
+  };
+  for (let y = 1; y < S - 1; y++) for (let x = 1; x < S - 1; x++) {
+    const i = y * S + x;
+    relax(i, i - 1, 1); relax(i, i - S, 1); relax(i, i - S - 1, 1.41); relax(i, i - S + 1, 1.41);
+  }
+  for (let y = S - 2; y > 0; y--) for (let x = S - 2; x > 0; x--) {
+    const i = y * S + x;
+    relax(i, i + 1, 1); relax(i, i + S, 1); relax(i, i + S + 1, 1.41); relax(i, i + S - 1, 1.41);
+  }
+  return d;
+}
+
+/**
+ * Ombrage des dunes : positif sur le flanc éclairé, négatif derrière la crête. Le vent souffle de gauche à
+ * droite de l'écran, la lumière vient de la gauche. Rien près du fleuve ni au pied des falaises.
+ */
+function duneField(plain: Float32Array, rock: Float32Array, S: number, lookup: (u: number, v: number) => number): Float32Array {
+  const G = S * DUNE_STEP;
+  const field = new Float32Array(G * G);
+  const water = distanceTo(plain, S);
+  const cliff = distanceTo(rock, S);
+  for (let j = 0; j < G; j++) {
+    const v = j / DUNE_STEP;
+    for (let i = 0; i < G; i++) {
+      const u = i / DUNE_STEP;
+      const c = Math.min(S - 1, Math.round(v)) * S + Math.min(S - 1, Math.round(u));
+      const far = smooth(2.5, 8, water[c]!) * smooth(0.8, 3, cliff[c]!);
+      if (far <= 0) continue;
+      const patch = smooth(0.44, 0.6, lookup(u * 3.1 + 70, v * 3.1 + 20));
+      if (patch <= 0) continue;
+      const wave = (u - v) * 0.17 + (lookup(u * 4.3 + 11, v * 4.3 + 47) - 0.5) * 5.2 + Math.sin((u + v) * 0.21) * 0.35;
+      const s = wave - Math.floor(wave);
+      // Montée longue et claire, crête, puis retombée courte et sombre.
+      const crest = 0.74;
+      const shade = s < crest ? smooth(0.2, crest, s) ** 1.7 : -(1 - smooth(crest + 0.03, 0.97, s)) * 0.85;
+      field[j * G + i] = shade * far * patch;
+    }
+  }
+  return field;
+}
+
 /**
  * Peint tout le sol sec : désert, plaine, lit du fleuve, pied des rochers. Les bords sont
  * mélangés pour effacer la grille. L'eau et la fertilité sont ajoutées par-dessus, voir water.ts.
@@ -157,6 +206,19 @@ export function bakeGround(map: MapState, noise: Float32Array, grain: BufferImag
     return (
       (noise[y0 + x0]! * (1 - fx) + noise[y0 + x1]! * fx) * (1 - fy) + (noise[y1 + x0]! * (1 - fx) + noise[y1 + x1]! * fx) * fy
     );
+  };
+
+  const dunes = duneField(plain, rock, S, lookup);
+  const G = S * DUNE_STEP;
+  const duneAt = (u: number, v: number): number => {
+    const x = Math.max(0, Math.min(G - 2, (u + APRON + 0.5) * DUNE_STEP));
+    const y = Math.max(0, Math.min(G - 2, (v + APRON + 0.5) * DUNE_STEP));
+    const xi = x | 0;
+    const yi = y | 0;
+    const fx = x - xi;
+    const fy = y - yi;
+    const i = yi * G + xi;
+    return (dunes[i]! * (1 - fx) + dunes[i + 1]! * fx) * (1 - fy) + (dunes[i + G]! * (1 - fx) + dunes[i + G + 1]! * fx) * fy;
   };
 
   // Purement décoratif : le hasard du navigateur convient.
@@ -212,6 +274,16 @@ export function bakeGround(map: MapState, noise: Float32Array, grain: BufferImag
           cr = cr * 0.6 + sand[0] * 0.4;
           cg = cg * 0.6 + sand[1] * 0.4;
           cb = cb * 0.6 + sand[2] * 0.4;
+          const dune = duneAt(u, v);
+          if (dune > 0) {
+            cr += (252 - cr) * dune * 0.42;
+            cg += (233 - cg) * dune * 0.42;
+            cb += (192 - cb) * dune * 0.42;
+          } else if (dune < 0) {
+            cr += (178 - cr) * -dune * 0.36;
+            cg += (138 - cg) * -dune * 0.36;
+            cb += (96 - cb) * -dune * 0.36;
+          }
 
           if (r > 0) {
             const m = smooth(0.15, 0.75, r) * 0.55;

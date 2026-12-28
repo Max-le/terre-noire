@@ -57,6 +57,20 @@ export class Driver {
     return spots;
   }
 
+  /** Case au centre de l'écran, une fois la caméra immobile. */
+  async center(): Promise<Cell> {
+    const read = () => this.page.getByTestId('world').getAttribute('data-camera');
+    let before = '';
+    let now = await read();
+    while (now !== before) {
+      before = now!;
+      await this.page.waitForTimeout(120);
+      now = await read();
+    }
+    const [cx, cy] = now!.split(',').map(Number) as [number, number];
+    return [Math.round(cy / 32 + cx / 64), Math.round(cy / 32 - cx / 64)];
+  }
+
   /** Attend que le jeu ait dessiné l'effet du dernier geste. */
   async settle(): Promise<void> {
     await this.page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));

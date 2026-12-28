@@ -58,8 +58,11 @@ void main() {
     float k = clamp(depth / 4.2, 0.0, 1.0);
     vec3 clear = mix(vec3(0.40, 0.60, 0.54), vec3(0.13, 0.38, 0.47), smoothstep(0.0, 1.0, k));
     // En crue, le fleuve charrie le limon rouge des hauts plateaux.
-    vec3 muddy = mix(vec3(0.60, 0.48, 0.32), vec3(0.39, 0.35, 0.25), smoothstep(0.0, 1.0, k));
-    vec3 w = mix(clear, muddy, uSilt * (0.72 + n * 0.5));
+    vec3 muddy = mix(vec3(0.70, 0.54, 0.35), vec3(0.57, 0.45, 0.29), smoothstep(0.0, 1.0, k));
+    // Des traînées plus ou moins chargées, étirées par le courant.
+    vec2 flow = mix(vCell, vCell.yx, uAcross);
+    float plume = texture(uNoise, flow * vec2(0.075, 0.021) + vec2(0.0, uTime * 0.004)).r;
+    vec3 w = mix(clear, muddy, uSilt * (0.50 + 0.42 * smoothstep(0.36, 0.64, plume)));
     if (uCalm < 0.5) {
       // Repère du courant : x en travers du fleuve, y dans son sens.
       vec2 q = mix(vCell, vCell.yx, uAcross);

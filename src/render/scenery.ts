@@ -28,6 +28,8 @@ export class SceneryLayer {
   private readonly fixed: Sprite[] = [];
   private readonly palms: { sprite: Sprite; phase: number }[] = [];
   private stamp = '';
+  /** Cases de désert proches de la terre noire, où l'eau du sous-sol nourrit les palmiers. */
+  private moist: Uint8Array = new Uint8Array(CELLS);
 
   constructor(
     private readonly atlas: Atlas,
@@ -38,6 +40,7 @@ export class SceneryLayer {
   ) {}
 
   attach(w: World): void {
+    this.moist = moistDesert(w.s.map);
     this.raiseCliffs(w.s.map);
     this.floatLilies(w.s.map);
     this.stamp = '';
@@ -99,7 +102,7 @@ export class SceneryLayer {
   sync(w: World): void {
     const { map } = w.s;
     for (let t = 0; t < CELLS; t++) {
-      const key = w.building[t] || map.road[t] ? null : standingKey(map, t);
+      const key = w.building[t] || map.road[t] ? null : standingKey(map, t, this.moist);
       const seen = this.standing.get(t);
       if (key && !seen) {
         const s = this.sprite(key, xOf(t), yOf(t), 1, this.things);
@@ -153,15 +156,28 @@ export class SceneryLayer {
   }
 }
 
-function standingKey(map: MapState, t: number): string | null {
+/** Désert à cinq cases au plus de la plaine ou des roseaux. */
+function moistDesert(map: MapState): Uint8Array {
+  const near = new Uint8Array(CELLS);
+  for (let t = 0; t < CELLS; t++) {
+    if (map.terrain[t] !== PLAIN && map.terrain[t] !== REEDS) continue;
+    for (let y = yOf(t) - 5; y <= yOf(t) + 5; y++) for (let x = xOf(t) - 5; x <= xOf(t) + 5; x++) if (inMap(x, y)) near[at(x, y)] = 1;
+  }
+  return near;
+}
+
+/** Les palmiers poussent en bosquets près de l'eau. Plus loin, il ne reste que des buissons, des pierres et de rares isolés. */
+function standingKey(map: MapState, t: number, moist: Uint8Array): string | null {
   const g = map.terrain[t];
   const roll = scatter(t);
+  const pick = roll % 97;
   if (g === REEDS) return `reeds-${roll % 4}`;
+  const grove = scatter((xOf(t) >> 2) + (yOf(t) >> 2) * 16 + 901) % 9 < 2;
   if (g === DESERT) {
-    if (roll % 97 < 2) return `palm-${roll % 4}`;
-    if (roll % 97 < 9) return `shrub-${roll % 4}`;
+    if (pick < (moist[t] ? (grove ? 26 : 1) : 1)) return `palm-${roll % 4}`;
+    if (pick > 88) return `shrub-${roll % 4}`;
   }
-  if (g === PLAIN && map.height[t]! >= 15 && roll % 97 < 7) return `palm-${roll % 4}`;
+  if (g === PLAIN && map.height[t]! >= 15 && pick < (grove ? 24 : 4)) return `palm-${roll % 4}`;
   return null;
 }
 
