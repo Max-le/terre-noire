@@ -112,4 +112,8 @@ test('le mode contemplation masque tout, prévient d’une rencontre et rend l�
   await page.keyboard.press('h');
   await page.keyboard.press('Escape');
   await expect(page.locator('.topbar')).toBeVisible();
+  // Enregistrer pendant la contemplation rend l'interface, sinon le jeu s'arrêterait sans rien montrer.
+  await page.keyboard.press('h');
+  await page.keyboard.press('Control+s');
+  await expect(page.getByTestId('save-name')).toBeVisible();
 });

@@ -67,6 +67,7 @@ function Screen() {
     };
     const onCouncil = (): void => setAdvice((v) => (v ? null : 'city'));
     const onSave = (): void => {
+      game.setBare(false);
       setAdvice(null);
       setOpen('saves');
     };
