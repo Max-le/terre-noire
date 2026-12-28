@@ -129,7 +129,36 @@ function diagnoseMarket(w: World, b: Building): Reason {
   }
   if (!w.s.buildings.some((c) => c.type === 'granary')) return why('food.noGranary');
   if (foodReserve(w) <= 0) return why('food.empty');
-  return why('food.onTheWay');
+  search.run(w.s.map.road, markets.flatMap((m) => w.roadsBeside(m)));
+  const steps = w.s.buildings.filter((c) => c.type === 'granary' && stored(c) > 0).map((c) => search.nearest(w.roadsBeside(c))).filter((t) => t >= 0).map((t) => search.dist[t]!);
+  if (!steps.length) return why('food.cutMarket');
+  const nearest = Math.min(...steps);
+  return nearest > 15 ? why('food.farGranary', { steps: nearest }) : why('food.onTheWay');
+}
+
+/** Habitants que ce marché doit nourrir : ceux à sa portée, partagés avec les autres marchés ouverts. */
+export function marketLoad(w: World, b: Building): number {
+  const share = new Map<Building, number>();
+  let mine: Building[] = [];
+  for (const m of w.s.buildings) {
+    if (m.type !== 'market' || (m !== b && !isOpen(m))) continue;
+    const { houses } = coverage(w, 'market', m.x, m.y);
+    if (m === b) mine = houses;
+    for (const h of houses) share.set(h, (share.get(h) ?? 0) + 1);
+  }
+  return Math.round(mine.reduce((sum, h) => sum + h.house!.pop / share.get(h)!, 0));
+}
+
+/** Cause la plus fréquente d'un manque, sur un échantillon de maisons. */
+function mainReason(w: World, homes: readonly Building[], need: Need): Reason | null {
+  const seen = new Map<string, { reason: Reason; count: number }>();
+  for (const b of homes.slice(0, 8)) {
+    const reason = diagnose(w, b, need);
+    const entry = seen.get(reason.key);
+    if (entry) entry.count++;
+    else seen.set(reason.key, { reason, count: 1 });
+  }
+  return [...seen.values()].sort((a, b) => b.count - a.count)[0]?.reason ?? null;
 }
 
 /** Maisons qu'un marcheur de ce type de bâtiment peut servir, et routes à sa portée. */
@@ -272,7 +301,9 @@ export function cityIssues(w: World): Issue[] {
 
   add('bad', 'burning', s.buildings.filter((b) => b.burning > 0));
   add('bad', 'sick', homes.filter((b) => b.house!.sick > 0));
-  add('bad', 'hungry', homes.filter((b) => b.house!.level >= 3 && b.house!.grain + b.house!.fish <= 0));
+  const hungry = homes.filter((b) => b.house!.level >= 3 && b.house!.grain + b.house!.fish <= 0);
+  const cause = mainReason(w, hungry, 'food');
+  add('bad', 'hungry', hungry, { ...cause?.params, why: cause?.key ?? '' });
   const gap = relying ? foodGap(foodForecast(w)) : null;
   if (gap) issues.push({ kind: gap.empty < 1 ? 'bad' : 'warn', key: 'shortage', params: { months: gap.empty, wait: gap.wait }, tile: -1 });
   if (s.money < 0) issues.push({ kind: 'bad', key: 'debt', params: { days: s.debtDays }, tile: -1 });

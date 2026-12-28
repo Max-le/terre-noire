@@ -40,6 +40,10 @@ strong { font-weight: 700; }
 #world canvas.panning { cursor: grabbing; }
 /* Léger assombrissement des bords, pour ramener l'œil vers la ville. */
 #world::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 46%, transparent 58%, rgb(52 28 10 / .26)); }
+/* Mode contemplation : le rappel s'efface après quelques secondes. */
+#ui > .bare { position: absolute; left: 50%; bottom: 18px; translate: -50% 0; padding: 6px 14px; border: 0; border-radius: 3px; background: rgb(43 33 26 / .82); color: var(--ivory); animation: fade-away 5s forwards; }
+#ui > .bare:hover, #ui > .bare:focus-visible { animation: none; }
+@keyframes fade-away { 70% { opacity: 1; } to { opacity: 0; } }
 .splash { position: absolute; inset: 0; display: grid; place-items: center; font-size: 22px; color: #5f4a38; }
 .splash p { max-width: 34ch; line-height: 1.45; }
 #ui { position: fixed; inset: 0; pointer-events: none; }

@@ -89,13 +89,20 @@ export function warehouseDay(w: World, b: Building): void {
   sendPorters(w, b, 'clay', true);
 }
 
-/** Le marché envoie un acheteur chercher le bien qui lui manque le plus. */
+/** Ce qu'un acheteur de ce marché, déjà parti ou sur le retour, va rapporter. */
+function expected(w: World, b: Building, good: Good): number {
+  let sum = 0;
+  for (const a of w.s.walkers) if (a.home === b.id && a.kind === 'buyer' && a.good === good && a.id > 0) sum += a.phase === 'out' ? LOAD[good] : a.amount;
+  return sum;
+}
+
+/** Le marché envoie un acheteur chercher le bien qui lui manque le plus. Le second part si le premier ne suffira pas. */
 export function sendBuyer(w: World, b: Building): void {
-  if (!isOpen(b) || w.crew(b.id, 'buyer') > 0) return;
+  if (!isOpen(b) || w.crew(b.id, 'buyer') >= WALKERS.buyers) return;
   const starts = w.roadsBeside(b);
   if (!starts.length) return;
   let searched = false;
-  const fill = (g: (typeof MARKET_GOODS)[number]): number => b.stock![g] / MARKET_STOCK[g];
+  const fill = (g: (typeof MARKET_GOODS)[number]): number => (b.stock![g] + expected(w, b, g)) / MARKET_STOCK[g];
   const wanted = MARKET_GOODS.filter((g) => fill(g) <= 0.5).sort((p, q) => fill(p) - fill(q));
   for (const good of wanted) {
     if (!searched) {

@@ -56,7 +56,8 @@ function Screen() {
   const wait = loading && <p class="loading" role="status">Le fleuve se lève…</p>;
   useEffect(() => {
     const onEscape = (): void => {
-      if (advice) setAdvice(null);
+      if (game.bare) game.setBare(false);
+      else if (advice) setAdvice(null);
       else if (open !== 'none') setOpen('none');
       else if (game.tool) game.setTool(null);
       else if (game.selection) game.select(null);
@@ -86,6 +87,7 @@ function Screen() {
 
   if (!game.world) return <><Title onStart={start} onLoad={load} />{wait}</>;
   const { s } = game.world;
+  if (game.bare) return <button type="button" class="bare" data-testid="bare" onClick={() => game.setBare(false)}><kbd>H</kbd> pour retrouver l’interface</button>;
   return (
     <>
       {wait}
@@ -122,6 +124,7 @@ function GameMenu(props: { onClose: () => void; onSaves: () => void; onBrief: ()
         <button type="button" class="primary" data-testid="resume" onClick={props.onClose}>Reprendre</button>
         <button type="button" data-testid="menu-saves" onClick={props.onSaves}>Enregistrer, charger, exporter</button>
         <button type="button" onClick={props.onBrief}>Revoir la mission</button>
+        <button type="button" data-testid="contemplate" onClick={() => { props.onClose(); game.setBare(true); }}>Contempler la ville, sans l’interface</button>
         <Settings />
         <details class="keys">
           <summary>Raccourcis clavier</summary>

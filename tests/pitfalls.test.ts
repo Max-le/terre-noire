@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { MARKET_FEEDS } from '../src/data/goods';
 import { apply } from '../src/sim/commands';
 import { at } from '../src/sim/grid';
 import { dateOf } from '../src/sim/calendar';
@@ -122,4 +123,44 @@ it('les sauterelles laissent répondre avant la moisson, jamais après', () => {
     if (w.s.encounter) apply(w, { type: 'answer', answer: 1 });
   }
   expect(seen).toBeGreaterThan(0);
+});
+
+describe('marchés', () => {
+  /** Quartier compact de rues parallèles, avec des greniers toujours pleins. Renvoie la part du temps passée sans nourriture. */
+  function hunger(streets: number, markets: number): { people: number; share: number } {
+    const w = world('freeBend');
+    w.s.money = 1e6;
+    for (let s = 0; s < streets; s++) {
+      const y = 6 + s * 5;
+      road(w, 34, y, 44, y);
+      for (let i = 0; i < 5; i++) for (const dy of [-2, 1]) put(w, 'house', 34 + i * 2, y + dy);
+    }
+    put(w, 'granary', 30, 4);
+    put(w, 'granary', 30, 8);
+    for (let m = 0; m < markets; m++) put(w, 'market', 31, 11 + m * 2);
+    const homes = w.s.buildings.filter((b) => b.house);
+    const settle = (): void => {
+      for (const b of homes) Object.assign(b.house!, { pop: 12, level: 3, down: 0 });
+      for (const b of w.s.buildings) if (b.type === 'granary') b.stock!.grain = 2000;
+    };
+    for (const b of homes) b.house!.grain = 24;
+    let without = 0;
+    for (let d = 0; d < 300; d++) {
+      settle();
+      days(w, 1);
+      if (d >= 60) without += homes.filter((b) => b.house!.grain <= 0).length;
+    }
+    return { people: homes.length * 12, share: without / (240 * homes.length) };
+  }
+
+  it('un marché proche de son grenier nourrit ce que sa fiche annonce', () => {
+    const { people, share } = hunger(3, 1);
+    expect(people).toBeGreaterThanOrEqual(MARKET_FEEDS);
+    expect(share).toBeLessThan(0.02);
+  });
+
+  it('quand il ne suffit plus, un second marché règle le problème', () => {
+    expect(hunger(4, 1).share).toBeGreaterThan(0.1);
+    expect(hunger(4, 2).share).toBeLessThan(0.02);
+  });
 });

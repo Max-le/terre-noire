@@ -388,6 +388,12 @@ export class WorldView {
 
   // --- Sélection ---------------------------------------------------------------------------------
 
+  /** Cache les pastilles d'alerte, pour contempler la ville. */
+  setQuiet(quiet: boolean): void {
+    this.buildings.quiet = quiet;
+    this.tick = -1;
+  }
+
   /** Met en valeur un bâtiment. */
   highlight(id: number): void {
     this.selected = id;
@@ -509,7 +515,13 @@ export class WorldView {
   }
 }
 
+/** Vignettes déjà faites. Une fiche ouverte se redessine plusieurs fois par seconde. */
+const cutouts = new WeakMap<Stamp, Map<number, string>>();
+
 function cutout(s: Stamp, width: number, height: number): string {
+  const sizes = cutouts.get(s) ?? new Map<number, string>();
+  const ready = sizes.get(width * 4096 + height);
+  if (ready) return ready;
   const canvas = document.createElement('canvas');
   canvas.width = width * 2;
   canvas.height = height * 2;
@@ -517,7 +529,9 @@ function cutout(s: Stamp, width: number, height: number): string {
   ctx.imageSmoothingQuality = 'high';
   const k = Math.min((width * 2) / s.w, (height * 2) / s.h, 1);
   ctx.drawImage(s.page.canvas, s.x, s.y, s.w, s.h, width - (s.w * k) / 2, height - (s.h * k) / 2, s.w * k, s.h * k);
-  return canvas.toDataURL();
+  const url = canvas.toDataURL();
+  cutouts.set(s, sizes.set(width * 4096 + height, url));
+  return url;
 }
 
 function limitBatchTextures(app: Application, count: number): void {

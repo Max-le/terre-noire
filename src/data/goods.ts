@@ -11,6 +11,9 @@ export type MarketGood = (typeof MARKET_GOODS)[number];
 /** Ce qu'un marché garde de chaque bien. */
 export const MARKET_STOCK: Record<MarketGood, number> = { grain: 400, fish: 200, pottery: 100, papyrus: 50 };
 
+/** Habitants qu'un marché proche de son grenier nourrit sans peine. Vérifié par les tests. */
+export const MARKET_FEEDS = 300;
+
 /** Chaque bien a sa propre réserve dans un entrepôt : aucun ne prend la place d'un autre. */
 export const WAREHOUSE_BAY = 200;
 

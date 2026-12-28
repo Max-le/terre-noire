@@ -2,7 +2,7 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { FIRE, PALACE } from '../data/balance';
 import { BUILDINGS } from '../data/buildings';
-import { GOODS, WAREHOUSE_BAY } from '../data/goods';
+import { GOODS, MARKET_FEEDS, WAREHOUSE_BAY } from '../data/goods';
 import { HOUSE_LEVELS } from '../data/housing';
 import { PYRAMID_STAGES } from '../data/monument';
 import { TRADE_GOODS } from '../data/trade';
@@ -10,7 +10,7 @@ import { MONTH_HARVEST, MONTH_SOWING } from '../data/time';
 import { demolitionLoss, refundOf } from '../sim/commands';
 import { dateOf } from '../sim/calendar';
 import { eachCell } from '../sim/grid';
-import { deliveryState, houseReport, serviceReport, type NeedStatus } from '../sim/queries';
+import { deliveryState, houseReport, marketLoad, serviceReport, type NeedStatus } from '../sim/queries';
 import { fertilityUnder, nextHarvest } from '../sim/systems/flood';
 import { stored } from '../sim/systems/logistics';
 import { STAGES, siteHands, siteProgress } from '../sim/systems/monument';
@@ -253,8 +253,10 @@ function SiteRows({ b }: { b: Building }) {
 function ServiceRows({ b }: { b: Building }) {
   const { w } = useWorld();
   const r = serviceReport(w, b);
+  const load = b.type === 'market' ? marketLoad(w, b) : 0;
   return (
     <>
+      {load > 0 && <Row label="À nourrir" tone={load > MARKET_FEEDS * 1.15 ? 'warn' : undefined}>{plural(load, 'habitant', 'habitants')}{load > MARKET_FEEDS * 1.15 ? ` : trop pour un marché, qui en nourrit ${n(MARKET_FEEDS)}` : `, sur ${n(MARKET_FEEDS)} environ`}</Row>}
       <Row label="À portée" tone={r.houses === 0 ? 'warn' : undefined}>{plural(r.houses, 'maison', 'maisons')}, {plural(r.people, 'habitant', 'habitants')}</Row>
       <Row label="Tournée">{r.away ? 'en cours' : 'en préparation'}</Row>
     </>

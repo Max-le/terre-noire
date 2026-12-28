@@ -110,7 +110,7 @@ export function bindInput(game: Game, shortcuts: Shortcuts): () => void {
       e.preventDefault();
       return shortcuts.onSave();
     }
-    if (e.code === 'KeyC' && game.world && !e.ctrlKey && !e.metaKey && !e.altKey) return shortcuts.onCouncil();
+    if (e.code === 'KeyC' && game.world && !game.bare && !e.ctrlKey && !e.metaKey && !e.altKey) return shortcuts.onCouncil();
     if (!game.world || shortcuts.blocked() || e.ctrlKey || e.metaKey || e.altKey) return;
     if (PAN_KEYS[e.code]) {
       held.add(e.code);
@@ -123,6 +123,7 @@ export function bindInput(game: Game, shortcuts: Shortcuts): () => void {
       return;
     }
     if (e.repeat) return;
+    if (game.bare && !/^(Space|Digit[123]|Numpad[123]|KeyH)$/.test(e.code)) return;
     switch (e.code) {
       case 'Space':
         e.preventDefault();
@@ -138,6 +139,8 @@ export function bindInput(game: Game, shortcuts: Shortcuts): () => void {
       case 'Digit3':
       case 'Numpad3':
         return game.setSpeed(3);
+      case 'KeyH':
+        return game.setBare(!game.bare);
       case 'KeyR':
         return game.setTool({ kind: 'road' });
       case 'KeyX':

@@ -51,6 +51,8 @@ export class Game {
   hover = -1;
   /** Vrai pendant qu'une fenêtre bloque le jeu. */
   held = false;
+  /** Vrai quand le joueur a masqué l'interface pour contempler sa ville. */
+  bare = false;
   tutorial: Tutorial | null = null;
   prefs: Prefs = { ...DEFAULT_PREFS };
   onPrefs: (p: Prefs) => void = () => {};
@@ -108,6 +110,7 @@ export class Game {
     this.selection = null;
     this.backlog = 0;
     this.speed = 0;
+    this.bare = false;
     this.guides = [];
     this.sparklers = [];
     this.savedYear = dateOf(state.tick).year;
@@ -121,6 +124,7 @@ export class Game {
 
   close(): void {
     this.world = null;
+    this.bare = false;
     this.tool = null;
     this.selection = null;
     this.tutorial = null;
@@ -233,6 +237,7 @@ export class Game {
   }
 
   private react(e: GameEvent): void {
+    if (e.type === 'won' || e.type === 'lost') this.setBare(false);
     const scenario = this.world?.s.scenario as ScenarioId;
     if (e.type === 'won' && !this.prefs.won.includes(scenario)) this.setPrefs({ won: [...this.prefs.won, scenario] });
     if (e.type === 'stage' || e.type === 'monument') this.celebrate(e.tile, e.type === 'monument' ? 26 : 8, [0xffe08a, 0xffc145, 0xfff3d0]);
@@ -268,6 +273,17 @@ export class Game {
   setSpeed(speed: 0 | 1 | 2 | 3): void {
     if (speed > 0) this.lastSpeed = speed as 1 | 2 | 3;
     this.speed = speed;
+    this.notify();
+  }
+
+  /** Montre ou masque toute l'interface. Le temps continue. */
+  setBare(bare: boolean): void {
+    if (!this.world || bare === this.bare) return;
+    this.setTool(null);
+    this.select(null);
+    this.bare = bare;
+    if (bare) this.view.setOverlay('none');
+    this.view.setQuiet(bare);
     this.notify();
   }
 

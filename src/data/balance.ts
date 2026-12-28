@@ -122,8 +122,9 @@ export const WALKERS = {
   ticksPerTile: 6,
   /** Même chose pour les voyageurs : arrivants, partants et caravanes. */
   travelerTicksPerTile: 4,
-  /** Porteurs simultanés par bâtiment producteur. */
+  /** Porteurs simultanés par bâtiment producteur, et acheteurs par marché. */
   porters: 2,
+  buyers: 2,
   /** Jours entre deux tournées, à plein effectif. */
   restDays: 3,
   /** Pas maximum d'une tournée, en multiple de la portée. */

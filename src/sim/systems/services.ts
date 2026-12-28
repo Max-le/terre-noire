@@ -37,6 +37,17 @@ function urgency(w: World, b: Building, kind: ServiceKind): number {
 const servedSince = (b: Building, kind: ServiceKind, tick: number): boolean =>
   kind === 'warden' ? b.fire < FIRE_CHECK : b.house![kind] >= tick;
 
+/** Bâtiments vers lesquels un collègue du même métier marche déjà : chacun prend un autre bout de la ville. */
+function claimed(w: World, kind: ServiceKind): Set<Building> {
+  const taken = new Set<Building>();
+  for (const a of w.s.walkers) {
+    if (a.kind !== kind || a.phase !== 'out' || a.id < 0) continue;
+    const end = a.path.length ? a.path[a.path.length - 1]! : a.tile;
+    for (const c of w.buildingsNear(end)) taken.add(c);
+  }
+  return taken;
+}
+
 /** Prépare la prochaine tournée quand l'équipe est reposée. */
 export function serviceDay(w: World, b: Building): void {
   const kind = SERVICE_OF[b.type];
@@ -53,8 +64,9 @@ export function serviceDay(w: World, b: Building): void {
   w.search.run(w.s.map.road, starts, BUILDINGS[b.type].range!);
   let best = -1;
   let most = -1;
+  const taken = claimed(w, kind);
   for (const c of w.s.buildings) {
-    if (!wantsVisit(c, kind)) continue;
+    if (!wantsVisit(c, kind) || taken.has(c)) continue;
     const t = w.search.nearest(w.roadsNear(c));
     if (t < 0) continue;
     const u = urgency(w, c, kind);
@@ -105,8 +117,10 @@ export function serviceArrives(w: World, a: Walker): void {
   w.searchHome.run(w.s.map.road, w.roadsBeside(home), range);
   w.search.run(w.s.map.road, [a.tile], budget - a.walked);
   let best = -1;
+  const taken = claimed(w, kind);
+  // Sa propre case d'arrivée ne compte pas : il vient d'y servir tout le monde.
   for (const c of w.s.buildings) {
-    if (!wantsVisit(c, kind) || servedSince(c, kind, a.since)) continue;
+    if (!wantsVisit(c, kind) || taken.has(c) || servedSince(c, kind, a.since)) continue;
     for (const t of w.roadsNear(c)) {
       if (!w.search.reached(t) || !w.searchHome.reached(t)) continue;
       if (a.walked + w.search.dist[t]! + w.searchHome.dist[t]! > budget) continue;
