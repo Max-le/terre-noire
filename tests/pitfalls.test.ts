@@ -3,7 +3,7 @@ import { MARKET_FEEDS } from '../src/data/goods';
 import { apply } from '../src/sim/commands';
 import { at } from '../src/sim/grid';
 import { dateOf } from '../src/sim/calendar';
-import { cityIssues, foodForecast, foodOutlook } from '../src/sim/queries';
+import { cityIssues, foodForecast, foodOutlook, wouldStrand } from '../src/sim/queries';
 import { days, months, put, road, village, world } from './helpers';
 
 /** Situations qu'un joueur provoque sans le vouloir, et qui ne doivent pas casser sa ville. */
@@ -19,6 +19,16 @@ describe('pièges de placement', () => {
     expect(middle.house!.pop).toBe(0);
     expect(others.every((b) => b.house!.pop >= 5)).toBe(true);
     expect(cityIssues(w).find((i) => i.key === 'shutIn')?.tile).toBe(at(35, 26));
+  });
+
+  it('l’aperçu prévient avant de bâtir un carré de maisons sans passage', () => {
+    const w = world('freeBend');
+    const square = [24, 26, 28].flatMap((y) => [33, 35, 37].map((x) => [x, y] as const));
+    expect(wouldStrand(w, 'house', square)).toBe(1);
+    expect(wouldStrand(w, 'house', square.filter(([x, y]) => x !== 35 || y !== 24))).toBe(0);
+    // Un autre bâtiment peut aussi fermer le dernier passage d'une maison déjà là.
+    for (const [x, y] of square) if (x !== 35 || y !== 24) put(w, 'house', x, y);
+    expect(wouldStrand(w, 'market', [[35, 24]])).toBe(1);
   });
 });
 

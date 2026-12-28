@@ -106,7 +106,7 @@ function HouseCard({ b }: { b: Building }) {
         </>
       )}
       {h.level === 0 && h.incoming === 0 && w.s.morale < 30 && <p class="note bad">Le moral est trop bas : personne ne vient.</p>}
-      {!w.canReach(b) && <p class="verdict bad"><Icon.alert /><span>Elle est encerclée : personne ne peut y entrer. Libérez une case à côté.</span></p>}
+      {!w.canReach(b) && <p class="verdict bad"><Icon.alert /><span>Personne ne peut y entrer : l’eau, la roche ou d’autres bâtiments barrent le passage.</span></p>}
       <Demolish key={b.id} b={b} />
     </Sheet>
   );

@@ -7,7 +7,7 @@ import { DAYS_PER_MONTH, MONTH_HARVEST } from '../data/time';
 import { TRADE_GOODS } from '../data/trade';
 import { dateOf, dayOfYear, daysBetween } from './calendar';
 import { CELLS, eachCell } from './grid';
-import { RoadSearch } from './path';
+import { RoadSearch, landReach } from './path';
 import { nextHarvest } from './systems/flood';
 import { foodReserve } from './systems/goals';
 import { beautyAt, missingFor, needMet, supportedLevel } from './systems/housing';
@@ -175,6 +175,25 @@ export function coverage(w: World, type: BuildingType, x: number, y: number): { 
   for (let t = 0; t < CELLS; t++) if (w.s.map.road[t] && search.reached(t)) roads.push(t);
   const houses = w.s.buildings.filter((b) => b.house && search.nearest(w.roadsNear(b)) >= 0);
   return { roads, houses };
+}
+
+/** Maisons que ces constructions rendraient inaccessibles à pied, parmi les nouvelles et les anciennes. */
+export function wouldStrand(w: World, type: BuildingType, spots: readonly (readonly [number, number])[]): number {
+  const { size } = BUILDINGS[type];
+  const taken = new Uint8Array(CELLS);
+  for (const [x, y] of spots) eachCell(x, y, size, (t) => {
+    taken[t] = 1;
+  });
+  const reach = landReach((t) => !taken[t] && w.walkable(t), w.s.map.entry);
+  const shut = (x: number, y: number, s: number): boolean => {
+    let open = false;
+    eachCell(x - 1, y - 1, s + 2, (t) => {
+      if (reach[t]) open = true;
+    });
+    return !open;
+  };
+  const fresh = type === 'house' ? spots.filter(([x, y]) => shut(x, y, size)).length : 0;
+  return fresh + w.s.buildings.filter((b) => b.house && w.canReach(b) && shut(b.x, b.y, 2)).length;
 }
 
 export interface FoodOutlook {

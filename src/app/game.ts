@@ -8,7 +8,7 @@ import { DEFAULT_PREFS, autosaveId, saveCity, writePrefs, type Prefs } from '../
 import { dateOf } from '../sim/calendar';
 import { apply, buildRefusal, demolitionLoss, rectTiles, refundOf, roadRefusal, type Command, type Refusal, type Result } from '../sim/commands';
 import { at, eachCell, xOf, yOf } from '../sim/grid';
-import { coverage } from '../sim/queries';
+import { coverage, wouldStrand } from '../sim/queries';
 import { tick } from '../sim/sim';
 import { fertilityUnder } from '../sim/systems/flood';
 import type { Building, GameState } from '../sim/types';
@@ -511,29 +511,34 @@ export class Game {
     const def = BUILDINGS[type];
     const spots = this.buildSpots(type, from, to);
     const ghost: Ghost = { sprites: [], marks: [] };
-    let good = 0;
+    const good: [number, number][] = [];
     let refusal: Refusal | null = null;
     for (const [x, y] of spots) {
       const why = buildRefusal(w, type, x, y);
       if (why) refusal = why;
-      else good++;
+      else good.push([x, y]);
       ghost.sprites.push({ type, x, y, ok: !why });
       ghost.marks.push(...footprint(x, y, def.size, why ? COLORS.bad : COLORS.ok, 0.6));
     }
     const [x, y] = spots[spots.length - 1]!;
     const lines: string[] = [];
     let tone: Tip['tone'] = 'ok';
-    if (!good && refusal) {
+    if (!good.length && refusal) {
       lines.push(REFUSAL_TEXT[refusal]);
       tone = 'bad';
     } else {
       const detail = this.placementNotes(w, type, x, y, ghost);
       lines.push(...detail.lines);
       if (detail.warn) tone = 'warn';
+      const stranded = wouldStrand(w, type, good);
+      if (stranded) {
+        lines.unshift(plural(stranded, 'maison deviendrait inaccessible : laissez un passage.', 'maisons deviendraient inaccessibles : laissez un passage.'));
+        tone = 'bad';
+      }
     }
     ghost.marks.unshift(...this.guides);
     this.view.setGhost(ghost);
-    this.setTip({ title: `${titleOf(type, spots.length)} · ${n(def.cost * Math.max(1, good))} debens`, lines, tone });
+    this.setTip({ title: `${titleOf(type, spots.length)} · ${n(def.cost * Math.max(1, good.length))} debens`, lines, tone });
   }
 
   /** Ce que le joueur doit savoir avant de poser un bâtiment ici. */
