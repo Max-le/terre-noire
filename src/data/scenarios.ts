@@ -115,10 +115,10 @@ export const SCENARIOS = {
     partners: ['abou', 'gebal', 'oasis'],
     goals: [
       { type: 'pyramid', value: 6 },
-      { type: 'houses', level: 6, value: 6 },
+      { type: 'houses', level: 6, value: 10 },
       { type: 'favor', value: 60 },
     ],
-    years: 16,
+    years: 14,
   },
   freeBend: free('bend', 7001),
   freeMarsh: free('marsh', 7002),

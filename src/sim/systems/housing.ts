@@ -73,7 +73,7 @@ export function houseDay(w: World, b: Building): void {
     if (++h.down >= DECAY_DAYS) {
       const cause = missingFor(w, b, h.level)!;
       setLevel(w, b, h.level - 1);
-      w.logEvery(20, 'bad', `house.decay.${cause}`, {}, b.y * 64 + b.x);
+      w.logEvery(60, 'bad', `house.decay.${cause}`, {}, b.y * 64 + b.x);
     }
   } else {
     h.up = 0;

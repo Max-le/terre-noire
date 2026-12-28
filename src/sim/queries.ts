@@ -98,8 +98,20 @@ export function diagnose(w: World, b: Building, need: Need): Reason {
     case 'beauty':
       return why('beauty.none', { now: beautyAt(w, b), goal: BEAUTY_FOR_VILLA });
     default:
-      return why(`${need}.${warehouseStock(w, need) > 0 || w.s.buildings.some((c) => c.type === 'market' && c.stock![need] > 0) ? 'market' : 'stock'}`);
+      return diagnoseWare(w, need);
   }
+}
+
+/** Poterie ou papyrus : le marchand va passer, ou la ville en use plus qu'elle n'en fabrique. */
+function diagnoseWare(w: World, good: 'pottery' | 'papyrus'): Reason {
+  if (warehouseStock(w, good) > 0 || w.s.buildings.some((c) => c.type === 'market' && c.stock![good] > 0)) return why(`${good}.market`);
+  let make = 0;
+  let use = 0;
+  for (const c of w.s.buildings) {
+    if (BUILDINGS[c.type].makes?.good === good) make += monthlyOutput(w, c);
+    if (c.house && c.house.level >= (good === 'pottery' ? 4 : 6)) use += (c.house.pop * HOUSE_USE_PER_MONTH[good]) / 100;
+  }
+  return make > 0 && make < use ? why(`${good}.short`, { make: Math.round(make), use: Math.round(use) }) : why(`${good}.stock`);
 }
 
 /** Même recherche de cause pour les services rendus par un marcheur. */
@@ -323,6 +335,17 @@ export function cityIssues(w: World): Issue[] {
   const hungry = homes.filter((b) => b.house!.level >= 3 && b.house!.grain + b.house!.fish <= 0);
   const cause = mainReason(w, hungry, 'food');
   add('bad', 'hungry', hungry, { ...cause?.params, why: cause?.key ?? '' });
+  // Une ligne par cause de recul, avec la raison la plus fréquente. L'eau et la nourriture ont déjà la leur.
+  const sinking = new Map<Need, Building[]>();
+  for (const b of homes) {
+    if (b.house!.down < 1) continue;
+    const need = missingFor(w, b, b.house!.level);
+    if (need && need !== 'water' && need !== 'food') sinking.set(need, [...(sinking.get(need) ?? []), b]);
+  }
+  for (const [need, list] of sinking) {
+    const reason = mainReason(w, list, need);
+    add('warn', `lack.${need}`, list, { ...reason?.params, why: reason?.key ?? '' });
+  }
   const gap = relying ? foodGap(foodForecast(w)) : null;
   if (gap) issues.push({ kind: gap.empty < 1 ? 'bad' : 'warn', key: 'shortage', params: { months: gap.empty, wait: gap.wait }, tile: -1 });
   if (s.money < 0) issues.push({ kind: 'bad', key: 'debt', params: { days: s.debtDays }, tile: -1 });
@@ -333,7 +356,7 @@ export function cityIssues(w: World): Issue[] {
   add('warn', 'shutIn', s.buildings.filter((b) => b.house && !w.canReach(b)));
   add('warn', 'houseNoRoad', homes.filter((b) => !w.roadsNear(b).length));
   add('warn', 'noWater', homes.filter((b) => !w.hasWater(b)));
-  add('warn', 'idle', works.filter((b) => b.active && b.workers === 0 && w.roadsBeside(b).length > 0));
+  add('warn', 'idle', works.filter((b) => b.active && b.workers === 0 && w.roadsBeside(b).length > 0 && !(b.site && b.site.stage >= STAGES)));
   if (s.stats.jobs > s.stats.employed) issues.push({ kind: 'warn', key: 'jobs', params: { count: s.stats.jobs - s.stats.employed }, tile: -1 });
   const spare = food.capacity - food.reserve + food.perMonth * food.monthsToHarvest;
   if (food.harvest > 0 && food.monthsToHarvest <= 5 && food.harvest > spare) issues.push({ kind: 'warn', key: 'granaryRoom', params: { extra: Math.round(food.harvest - spare) }, tile: -1 });

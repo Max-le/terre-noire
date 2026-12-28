@@ -81,7 +81,7 @@ reste en dette une année entière, ou si tous les habitants partent.
 |---|---|---|
 | Le premier sillon | 300 habitants, 24 maisons de briques, 1 800 de nourriture en réserve | 8 ans |
 | Argile et papyrus | 450 habitants, 12 maisons à étage, 2 500 debens | 10 ans |
-| La demeure d'éternité | pyramide achevée, 6 belles demeures, faveur des dieux à 60 | 16 ans |
+| La demeure d'éternité | pyramide achevée, 10 belles demeures, faveur des dieux à 60 | 14 ans |
 
 Le bac à sable propose les trois cartes, tous les bâtiments, sans objectif ni défaite.
 

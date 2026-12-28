@@ -3,7 +3,8 @@ import { MARKET_FEEDS } from '../src/data/goods';
 import { apply } from '../src/sim/commands';
 import { at } from '../src/sim/grid';
 import { dateOf } from '../src/sim/calendar';
-import { cityIssues, foodForecast, foodOutlook, wouldStrand } from '../src/sim/queries';
+import { cityIssues, diagnose, foodForecast, foodOutlook, wouldStrand } from '../src/sim/queries';
+import { ISSUE_TEXT } from '../src/text/fr';
 import { days, months, put, road, village, world } from './helpers';
 
 /** Situations qu'un joueur provoque sans le vouloir, et qui ne doivent pas casser sa ville. */
@@ -172,5 +173,34 @@ describe('marchés', () => {
   it('quand il ne suffit plus, un second marché règle le problème', () => {
     expect(hunger(4, 1).share).toBeGreaterThan(0.1);
     expect(hunger(4, 2).share).toBeLessThan(0.02);
+  });
+});
+
+describe('conseil', () => {
+  it('nomme chaque cause de recul et sa raison, sans compter la pyramide achevée comme un bâtiment vide', () => {
+    const w = world('freeCliffs');
+    w.s.money = 20_000;
+    const homes = [20, 22, 24].flatMap((y) => [29, 32].map((x) => put(w, 'house', x, y)));
+    put(w, 'well', 34, 22);
+    const site = put(w, 'pyramid', 32, 32);
+    site.site!.stage = 6;
+    days(w, 1);
+    for (const b of homes) Object.assign(b.house!, { level: 5, pop: 20, grain: 200, priest: w.s.tick, pottery: 0, down: 3 });
+    const issues = cityIssues(w);
+    expect(issues.find((i) => i.key === 'lack.pottery')?.params).toMatchObject({ count: 6, why: 'pottery.stock' });
+    expect(issues.some((i) => i.key === 'idle')).toBe(false);
+    // Un potier qui ne suit pas : le conseil donne les deux chiffres.
+    const potter = put(w, 'potter', 29, 27);
+    potter.workers = 1;
+    expect(cityIssues(w).find((i) => i.key === 'lack.pottery')?.params).toMatchObject({ why: 'pottery.short', use: 14, make: 4 });
+  });
+
+  it('chaque ligne du conseil et chaque raison a un texte en français', () => {
+    const w = world('freeCliffs');
+    for (const need of ['religion', 'pottery', 'health', 'variety', 'beauty', 'papyrus'] as const) {
+      const home = put(w, 'house', 29, 20);
+      expect(ISSUE_TEXT[`lack.${need}`]!({ count: 2, why: diagnose(w, home, need).key, ...diagnose(w, home, need).params })).not.toMatch(/undefined|NaN/);
+      apply(w, { type: 'demolish', tiles: [at(29, 20)] });
+    }
   });
 });

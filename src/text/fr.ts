@@ -123,9 +123,11 @@ export const REASON_TEXT: Record<string, (p: P) => string> = {
   'pottery.ok': () => 'Il reste de la vaisselle.',
   'pottery.stock': () => 'Aucun entrepôt n’a de poterie.',
   'pottery.market': () => 'Le marchand n’en a pas encore apporté.',
+  'pottery.short': (p) => `La ville en use ${p.use} par mois et n’en fabrique que ${p.make}.`,
   'papyrus.ok': () => 'Il reste du papyrus.',
   'papyrus.stock': () => 'Aucun entrepôt n’a de papyrus.',
   'papyrus.market': () => 'Le marchand n’en a pas encore apporté.',
+  'papyrus.short': (p) => `La ville en use ${p.use} par mois et n’en fabrique que ${p.make}.`,
   'variety.ok': () => 'Du grain et du poisson.',
   'variety.grain': () => 'Il manque du grain.',
   'variety.fish': () => 'Il manque du poisson : il vient des pêcheries.',
@@ -289,10 +291,15 @@ export const EVENT_TEXT: Record<EventId, { title: string; text: string; answers:
 };
 
 /** Points à surveiller, dans le conseil de la ville. */
+const LACK_TEXT = { religion: 'prêtre', pottery: 'poterie', health: 'médecin', variety: 'second aliment', beauty: 'cadre agréable', papyrus: 'papyrus' } as const;
+
 export const ISSUE_TEXT: Record<string, (p: P) => string> = {
   burning: (p) => `${plural(Number(p.count), 'bâtiment brûle', 'bâtiments brûlent')}.`,
   sick: (p) => `${plural(Number(p.count), 'maison malade', 'maisons malades')} : un médecin doit y passer.`,
   hungry: (p) => `${plural(Number(p.count), 'maison n’a', 'maisons n’ont')} plus rien à manger. ${REASON_TEXT[p.why!]?.(p) ?? ''}`,
+  ...Object.fromEntries((['religion', 'pottery', 'health', 'variety', 'beauty', 'papyrus'] as const).map((need) => [
+    `lack.${need}`, (p: P) => `${plural(Number(p.count), 'maison va', 'maisons vont')} décliner, faute de ${LACK_TEXT[need]}. ${REASON_TEXT[p.why!]?.(p) ?? ''}`,
+  ])),
   shortage: (p) => (Number(p.months) < 1 ? `Les greniers sont presque vides et la moisson est dans ${p.wait} mois.` : `Il reste ${p.months} mois de nourriture, la moisson est dans ${p.wait} mois.`),
   debt: (p) => `Trésor en dette depuis ${plural(Number(p.days), 'jour', 'jours')}. Au bout d’un an, le palais vous remplace.`,
   noRoad: (p) => `${plural(Number(p.count), 'bâtiment n’est relié', 'bâtiments ne sont reliés')} à aucune route.`,
