@@ -1,5 +1,5 @@
 import { EVENTS, EVENT_IDS, type EventId } from '../../data/events';
-import { MONTH_HARVEST, MONTH_SOWING, TICKS_PER_DAY } from '../../data/time';
+import { DAYS_PER_MONTH, MONTH_HARVEST, MONTH_SOWING, TICKS_PER_DAY } from '../../data/time';
 import { dateOf } from '../calendar';
 import { chance, randInt } from '../rng';
 import type { Building } from '../types';
@@ -35,7 +35,7 @@ function suits(w: World, id: EventId): boolean {
     case 'nomads':
       return vacancies(w) >= 10 && grainTotal(w) >= EVENTS.nomads.grain;
     case 'locusts':
-      return month > MONTH_SOWING && month < MONTH_HARVEST && s.buildings.filter((b) => b.farm && b.farm.growth > 2000).length >= 3;
+      return month > MONTH_SOWING && month < MONTH_HARVEST - 1 && s.buildings.filter((b) => b.farm && b.farm.growth > 2000).length >= 3;
     case 'levy':
       return grainTotal(w) >= EVENTS.levy.grain;
     case 'master':
@@ -47,6 +47,13 @@ function suits(w: World, id: EventId): boolean {
     case 'fever':
       return w.def.hazards && month >= 2 && month <= 6;
   }
+}
+
+/** Les sauterelles n'attendent pas la moisson : sinon, il suffirait de laisser traîner. */
+function daysToAnswer(w: World, id: EventId): number {
+  if (id !== 'locusts') return EVENTS.answerDays;
+  const { month, day } = dateOf(w.s.tick);
+  return Math.max(1, Math.min(EVENTS.locusts.answerDays, (MONTH_HARVEST - month) * DAYS_PER_MONTH - day - 1));
 }
 
 export function encounterDay(w: World): void {
@@ -63,7 +70,7 @@ export function encounterDay(w: World): void {
     return;
   }
   const id = list[randInt(s, list.length)]!;
-  s.encounter = { id, until: s.tick + EVENTS.answerDays * TICKS_PER_DAY };
+  s.encounter = { id, until: s.tick + daysToAnswer(w, id) * TICKS_PER_DAY };
   w.log('info', `event.${id}`);
   w.emit('event');
 }

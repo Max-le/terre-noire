@@ -172,6 +172,20 @@ export function refundOf(w: World, b: Building): number {
   return Math.floor((BUILDINGS[b.type].cost * (recent ? 100 : MONEY.refund)) / 100);
 }
 
+/** Ce que l'on perd en démolissant ces bâtiments, en plus de leur prix. */
+export function demolitionLoss(list: readonly Building[]): { people: number; food: number; goods: number; works: boolean } {
+  const loss = { people: 0, food: 0, goods: 0, works: false };
+  for (const b of list) {
+    loss.people += b.house?.pop ?? 0;
+    if (b.stock) {
+      loss.food += b.stock.grain + b.stock.fish;
+      loss.goods += b.stock.clay + b.stock.pottery + b.stock.papyrus + b.stock.stone;
+    }
+    if (b.site && (b.site.stage > 0 || b.site.used > 0)) loss.works = true;
+  }
+  return loss;
+}
+
 function demolish(w: World, tiles: number[]): Result {
   let refund = 0;
   let cost = 0;

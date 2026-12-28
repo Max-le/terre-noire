@@ -197,6 +197,9 @@ button.danger:hover { background: #f0cdb8; border-color: var(--rubric); }
 .actions { display: flex; gap: 6px; margin-top: 12px; }
 .actions button { flex: 1; padding: 6px 8px; font-size: 13px; }
 .info-body > .danger { margin-top: 12px; width: 100%; font-size: 13px; padding: 6px 8px; }
+button.danger.sure { background: var(--rubric); border-color: #6f1c0d; color: var(--ivory); }
+button.danger.sure strong, button.danger.sure span { display: block; }
+button.danger.sure span { font-size: 12px; line-height: 1.3; }
 .palace { margin-top: 12px; border-top: 1px solid var(--line); }
 .palace div { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .palace button { font-size: 13px; padding: 6px 8px; }

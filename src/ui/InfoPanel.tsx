@@ -1,4 +1,5 @@
 import type { ComponentChildren } from 'preact';
+import { useEffect, useState } from 'preact/hooks';
 import { FIRE, PALACE } from '../data/balance';
 import { BUILDINGS } from '../data/buildings';
 import { GOODS, WAREHOUSE_BAY } from '../data/goods';
@@ -6,18 +7,18 @@ import { HOUSE_LEVELS } from '../data/housing';
 import { PYRAMID_STAGES } from '../data/monument';
 import { TRADE_GOODS } from '../data/trade';
 import { MONTH_HARVEST, MONTH_SOWING } from '../data/time';
-import { refundOf } from '../sim/commands';
+import { demolitionLoss, refundOf } from '../sim/commands';
 import { dateOf } from '../sim/calendar';
 import { eachCell } from '../sim/grid';
 import { deliveryState, houseReport, serviceReport, type NeedStatus } from '../sim/queries';
-import { fertilityUnder, harvestOf, projectedGrowth } from '../sim/systems/flood';
+import { fertilityUnder, nextHarvest } from '../sim/systems/flood';
 import { stored } from '../sim/systems/logistics';
 import { STAGES, siteHands, siteProgress } from '../sim/systems/monument';
 import { palaceRefusal, type PalaceDeal } from '../sim/systems/palace';
 import { OUTPUT_LIMIT, monthlyOutput } from '../sim/systems/production';
 import { SERVICE_OF } from '../sim/systems/services';
 import type { Building, Walker } from '../sim/types';
-import { BUILDING_TEXT, DELIVERY_TEXT, GOOD_TEXT, HOUSE_NAMES, NEED_TEXT, REASON_TEXT, REFUSAL_TEXT, WALKER_TEXT, n, plural } from '../text/fr';
+import { BUILDING_TEXT, DELIVERY_TEXT, GOOD_TEXT, HOUSE_NAMES, NEED_TEXT, REASON_TEXT, REFUSAL_TEXT, WALKER_TEXT, lossText, n, plural } from '../text/fr';
 import { Icon } from './icons';
 import { useWorld } from './hooks';
 
@@ -105,7 +106,8 @@ function HouseCard({ b }: { b: Building }) {
         </>
       )}
       {h.level === 0 && h.incoming === 0 && w.s.morale < 30 && <p class="note bad">Le moral est trop bas : personne ne vient.</p>}
-      <Demolish b={b} />
+      {!w.canReach(b) && <p class="verdict bad"><Icon.alert /><span>Elle est encerclée : personne ne peut y entrer. Libérez une case à côté.</span></p>}
+      <Demolish key={b.id} b={b} />
     </Sheet>
   );
 }
@@ -161,7 +163,7 @@ function BuildingCard({ b }: { b: Building }) {
         {def.workers > 0 && (
           <button type="button" onClick={() => game.command({ type: 'toggle', id: b.id })}>{b.active ? 'Suspendre' : 'Reprendre'}</button>
         )}
-        <Demolish b={b} />
+        <Demolish key={b.id} b={b} />
       </div>
     </Sheet>
   );
@@ -196,13 +198,13 @@ function FarmRows({ b }: { b: Building }) {
       {growing ? (
         <>
           <Row label="Blé">{ready} % mûr <Meter value={ready} max={100} tone="good" /></Row>
-          <Row label="Récolte prévue">{n(harvestOf(w, b, projectedGrowth(w, b)))} grains</Row>
         </>
       ) : b.stock!.grain > 0 ? (
         <Row label="Aux champs" tone="warn">{n(b.stock!.grain)} grains à rentrer</Row>
       ) : (
         <Row label="Champ">{month < MONTH_SOWING ? 'sous la crue ou au repos' : 'moissonné'}</Row>
       )}
+      <Row label={growing ? 'Récolte prévue' : 'Prochaine récolte'}>environ {n(nextHarvest(w, b))} grains</Row>
       {b.farm!.drowned && <p class="note bad">Noyée par la dernière crue : elle pousse deux fois moins vite.</p>}
     </>
   );
@@ -281,11 +283,23 @@ function Palace() {
   );
 }
 
+/** Un clic suffit pour une erreur de placement. S'il y a des habitants ou des réserves à perdre, il en faut deux. */
 function Demolish({ b }: { b: Building }) {
   const { game, w } = useWorld();
+  const [sure, setSure] = useState(false);
+  const loss = lossText(demolitionLoss([b]));
+  useEffect(() => {
+    if (!sure) return;
+    const timer = setTimeout(() => setSure(false), 5000);
+    return () => clearTimeout(timer);
+  }, [sure]);
+  const click = (): void => {
+    if (loss.length && !sure) setSure(true);
+    else game.command({ type: 'demolish', tiles: [b.y * 64 + b.x] });
+  };
   return (
-    <button type="button" class="danger" onClick={() => game.command({ type: 'demolish', tiles: [b.y * 64 + b.x] })}>
-      Démolir ({n(refundOf(w, b))} rendus)
+    <button type="button" class={`danger ${sure ? 'sure' : ''}`} data-testid="demolish-this" onClick={click}>
+      {sure ? <><strong>Démolir quand même ?</strong><span>{loss.join(', ')}</span></> : `Démolir (${n(refundOf(w, b))} rendus)`}
     </button>
   );
 }

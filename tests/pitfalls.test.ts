@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { apply } from '../src/sim/commands';
 import { at } from '../src/sim/grid';
-import { cityIssues } from '../src/sim/queries';
+import { dateOf } from '../src/sim/calendar';
+import { cityIssues, foodForecast, foodOutlook } from '../src/sim/queries';
 import { days, months, put, road, village, world } from './helpers';
 
 /** Situations qu'un joueur provoque sans le vouloir, et qui ne doivent pas casser sa ville. */
@@ -63,4 +64,62 @@ describe('caravanes', () => {
     months(w, 5);
     expect(w.s.ledger.year.exports + w.s.ledger.last.exports).toBeGreaterThan(100);
   });
+});
+
+describe('prévision de nourriture', () => {
+  /** Village nourri par quatre fermes, amené au mois voulu de l'an 2. */
+  const at2 = (month: number, day = 2) => {
+    const w = world('furrow');
+    village(w);
+    put(w, 'farm', 23, 35);
+    put(w, 'farm', 23, 39);
+    while (!(dateOf(w.s.tick).year === 2 && dateOf(w.s.tick).month === month && dateOf(w.s.tick).day === day)) days(w, 1);
+    return w;
+  };
+
+  it('annonce la prochaine moisson toute l’année, pas seulement pendant les semailles', () => {
+    for (const month of [1, 3, 5, 8, 11]) {
+      const w = at2(month);
+      const months = foodForecast(w);
+      const reaped = months.filter((m) => m.reaped);
+      expect(reaped, `mois ${month}`).toHaveLength(1);
+      expect(reaped[0]!.month).toBe(10);
+      expect(reaped[0]!.harvest, `mois ${month}`).toBeGreaterThan(500);
+    }
+  });
+
+  it('au mois de la moisson, compte le grain aux champs comme une rentrée, pas comme la récolte suivante', () => {
+    const w = at2(10);
+    const { fields, harvest } = foodOutlook(w);
+    const months = foodForecast(w);
+    expect(fields).toBeGreaterThan(500);
+    expect(harvest).toBeGreaterThan(500);
+    expect(months[0]).toMatchObject({ month: 10, harvest: fields, reaped: false });
+  });
+
+  it('prévoit à peu près la récolte réelle dès la fin de la crue', () => {
+    const w = at2(5);
+    const planned = foodOutlook(w).harvest;
+    while (dateOf(w.s.tick).month < 10) days(w, 1);
+    expect(w.s.stats.lastHarvest).toBeGreaterThan(planned * 0.8);
+    expect(w.s.stats.lastHarvest).toBeLessThan(planned * 1.25);
+  });
+});
+
+it('les sauterelles laissent répondre avant la moisson, jamais après', () => {
+  const w = world('freeBend');
+  village(w);
+  put(w, 'farm', 23, 35);
+  put(w, 'farm', 23, 39);
+  let seen = 0;
+  for (let d = 0; d < 360 * 12; d++) {
+    days(w, 1);
+    if (w.s.encounter?.id === 'locusts') {
+      const end = dateOf(w.s.encounter.until);
+      expect(end.month).toBeLessThan(10);
+      seen++;
+    }
+    if (w.s.encounter) apply(w, { type: 'answer', answer: 1 });
+  }
+  expect(seen).toBeGreaterThan(0);
 });

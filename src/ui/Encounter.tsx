@@ -35,7 +35,7 @@ export function Encounter() {
         })}
       </div>
       <p class="note" title="Sans réponse, la seconde option s’applique.">
-        <span class="meter"><i style={{ width: `${(days / EVENTS.answerDays) * 100}%` }} /></span>Encore {plural(days, 'jour', 'jours')} pour répondre
+        <span class="meter"><i style={{ width: `${Math.min(1, days / (e.id === 'locusts' ? EVENTS.locusts.answerDays : EVENTS.answerDays)) * 100}%` }} /></span>Encore {plural(days, 'jour', 'jours')} pour répondre
       </p>
     </section>
   );

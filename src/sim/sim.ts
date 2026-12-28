@@ -1,6 +1,6 @@
 import { TICKS_PER_DAY } from '../data/time';
 import { dateOf } from './calendar';
-import { foodForecast } from './queries';
+import { foodForecast, foodGap } from './queries';
 import { encounterDay } from './systems/encounters';
 import { favorDay } from './systems/favor';
 import { debtDay, financeMonth, financeYear } from './systems/finance';
@@ -37,10 +37,8 @@ export function tick(w: World): void {
 /** Prévient assez tôt pour agir : bâtir une ferme, acheter du grain, ou cesser de grandir. */
 function foodWarning(w: World): void {
   if (!w.s.buildings.some((b) => b.house && b.house.level >= 3)) return;
-  const forecast = foodForecast(w);
-  const empty = forecast.findIndex((m) => m.missing > 0);
-  const harvest = forecast.findIndex((m) => m.harvest > 0);
-  if (empty >= 1 && empty <= 3 && (harvest < 0 || empty < harvest)) w.logEvery(150, 'warn', 'food.soon', { months: empty, wait: harvest });
+  const gap = foodGap(foodForecast(w));
+  if (gap && gap.empty >= 1 && gap.empty <= 3) w.logEvery(150, 'warn', 'food.soon', { months: gap.empty, wait: gap.wait });
 }
 
 function newDay(w: World): void {
@@ -49,11 +47,12 @@ function newDay(w: World): void {
     if (month === 1) financeYear(w);
     financeMonth(w);
     tradeMonth(w);
-    foodWarning(w);
   }
   floodDay(w);
   laborDay(w);
   farmsDay(w);
+  // Après la moisson du jour, sinon le grain tout juste coupé manquerait au calcul.
+  if (day === 1) foodWarning(w);
   giftDay(w);
   favorDay(w);
   moraleDay(w);

@@ -136,7 +136,8 @@ function Food() {
         <div>
           <Line label="En réserve" value={`${n(f.reserve)} sur ${n(f.capacity)}`} />
           <Line label="Mangé chaque mois" value={n(f.perMonth)} />
-          <Line label="Prochaine moisson" value={`${n(f.harvest)} dans ${plural(Math.ceil(f.monthsToHarvest), 'mois', 'mois')}`} />
+          {f.fields > 0 && <Line label="Aux champs, à rentrer" value={n(f.fields)} />}
+          <Line label="Prochaine moisson" value={`environ ${n(f.harvest)}, dans ${plural(Math.ceil(f.monthsToHarvest), 'mois', 'mois')}`} />
         </div>
         <div>
           <Line label="Crue annoncée" value={flood.forecastMin ? `${flood.forecastMin} à ${flood.forecastMax} coudées` : 'au mois 11'} />
@@ -168,7 +169,7 @@ function ReserveChart({ months, capacity }: { months: FoodMonth[]; capacity: num
   const h = (v: number): number => ((base - top) * v) / most;
   const firstEmpty = months.findIndex((m) => m.missing > 0);
   // L'étiquette de capacité se range du côté opposé à la moisson.
-  const early = months.findIndex((m) => m.harvest > 0) < 6;
+  const early = months.findIndex((m) => m.reaped) < 6;
   const shown = over >= 0 ? months[over]! : null;
   return (
     <figure class="chart">
@@ -190,14 +191,14 @@ function ReserveChart({ months, capacity }: { months: FoodMonth[]; capacity: num
               {tall > 0 && <path class="bar" d={`M${x} ${base}V${base - tall + 4}q0-4 4-4h${wide - 8}q4 0 4 4V${base}z`} />}
               {m.missing > 0 && <path class="empty" d={`M${x + wide / 2 - 5} ${base - 13}l10 10m0-10l-10 10`} />}
               {i === firstEmpty && <text class="bad" x={x + wide / 2} y={base - 20} text-anchor="middle">vide</text>}
-              {m.harvest > 0 && <text class="mark" x={x + wide / 2} y={Math.max(12, base - tall - 7)} text-anchor="middle">moisson +{n(m.harvest)}</text>}
+              {m.harvest > 0 && <text class="mark" x={i ? x + wide / 2 : 2} y={Math.max(12, base - tall - 7)} text-anchor={i ? 'middle' : 'start'}>{m.reaped ? 'moisson' : 'aux champs'} +{n(m.harvest)}</text>}
               <text x={x + wide / 2} y={H - 12} text-anchor="middle">{i === 0 ? 'ce mois' : m.month}</text>
             </g>
           );
         })}
         <line x1="0" x2={W} y1={base} y2={base} class="axis" />
       </svg>
-      <p class="readout">{shown ? `Mois ${shown.month} : ${shown.missing > 0 ? `il manquerait ${n(shown.missing)}` : `${n(shown.reserve)} en réserve`}${shown.harvest ? `, moisson de ${n(shown.harvest)}` : ''}` : 'Les maisons gardent en plus jusqu’à deux mois de nourriture chez elles.'}</p>
+      <p class="readout">{shown ? `Mois ${shown.month} : ${shown.missing > 0 ? `il manquerait ${n(shown.missing)}` : `${n(shown.reserve)} en réserve`}${shown.harvest ? (shown.reaped ? `, moisson de ${n(shown.harvest)}` : `, ${n(shown.harvest)} à rentrer des champs`) : ''}` : 'Les maisons gardent en plus jusqu’à deux mois de nourriture chez elles.'}</p>
     </figure>
   );
 }

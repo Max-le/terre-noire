@@ -34,9 +34,7 @@ export function TopBar(props: { onMenu: () => void; onAdvice: (id: AdviceId) => 
   const lacking = s.stats.jobs - s.stats.employed;
   const idle = s.stats.workers - s.stats.employed;
   const months = food.months;
-  // Pas d'alerte tant qu'aucune maison ne dépend encore du marché.
-  const relying = s.buildings.some((b) => b.house && b.house.level >= 3);
-  const short = relying && months < food.monthsToHarvest;
+  const shortage = issues.find((i) => i.key === 'shortage');
   const text = SCENARIO_TEXT[s.scenario as ScenarioId];
 
   return (
@@ -52,8 +50,8 @@ export function TopBar(props: { onMenu: () => void; onAdvice: (id: AdviceId) => 
         <Figure id="workers" icon="work" onClick={() => props.onAdvice('work')} value={`${n(s.stats.employed)}/${n(s.stats.jobs)}`} note={lacking > 0 ? `il manque ${n(lacking)}` : idle > 0 ? `${n(idle)} sans travail` : 'au travail'}
           tone={lacking > 0 ? 'warn' : undefined} title="Postes occupés sur postes ouverts. Environ un habitant sur trois travaille." />
         <Figure id="food" icon="grain" onClick={() => props.onAdvice('food')} value={Number.isFinite(months) ? `${n(Math.floor(months * 10) / 10)} mois` : n(food.reserve)}
-          note={d.month === 10 ? 'moisson en cours' : `moisson dans ${n(Math.ceil(food.monthsToHarvest))}`} tone={short ? (months < 1 ? 'bad' : 'warn') : undefined}
-          title={`Réserve : ${n(food.reserve)}. Consommation : ${n(food.perMonth)} par mois. Prochaine récolte attendue : ${n(food.harvest)}.`} />
+          note={d.month === 10 ? 'moisson en cours' : `moisson dans ${n(Math.ceil(food.monthsToHarvest))}`} tone={shortage?.kind}
+          title={`Réserve : ${n(food.reserve)}. Consommation : ${n(food.perMonth)} par mois.${food.fields ? ` Aux champs, à rentrer : ${n(food.fields)}.` : ''} Prochaine récolte : environ ${n(food.harvest)}.`} />
         <Figure id="morale" icon={s.morale < 35 ? 'moodLow' : 'mood'} onClick={() => props.onAdvice('city')} value={String(s.morale)} note="moral" tone={s.morale < 30 ? 'bad' : undefined}
           title="Le moral attire les nouveaux venus. En dessous de 30, plus personne ne vient." />
       </div>

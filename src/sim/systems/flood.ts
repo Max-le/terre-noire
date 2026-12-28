@@ -115,6 +115,31 @@ export function projectedGrowth(w: World, b: Building): number {
   return Math.min(10_000, b.farm!.growth + daysLeft * dailyGrowth(b));
 }
 
+/** Fertilité moyenne sous une ferme après une crue de cette hauteur. */
+function fertilityAfter(w: World, b: Building, height: number): number {
+  let sum = 0;
+  eachCell(b.x, b.y, BUILDINGS.farm.size, (t) => {
+    sum += w.s.map.height[t]! <= height ? 100 : Math.max(FLOOD.floor, w.s.map.fertility[t]! - FLOOD.dryLoss);
+  });
+  return sum / (BUILDINGS.farm.size * BUILDINGS.farm.size);
+}
+
+/**
+ * Récolte à attendre à la prochaine moisson, avec les bras d'aujourd'hui. Tant que le limon de l'année
+ * n'est pas déposé, on compte sur la crue annoncée, ou à défaut sur une crue ordinaire.
+ */
+export function nextHarvest(w: World, b: Building): number {
+  const { month } = dateOf(w.s.tick);
+  const { flood } = w.s;
+  if (month >= MONTH_SOWING && month < MONTH_HARVEST) return harvestOf(w, b, projectedGrowth(w, b));
+  const silted = month > MONTH_FLOOD_START && month < MONTH_SOWING;
+  const height = flood.forecastMin > 0 ? Math.round((flood.forecastMin + flood.forecastMax) / 2) : Math.round(w.def.flood.mean);
+  const fertility = silted ? fertilityUnder(w, b.x, b.y) : fertilityAfter(w, b, height);
+  const drowned = silted ? b.farm!.drowned : height >= FLOOD.destructive && groundHeight(w, b) <= FLOOD.lowGround;
+  const staff = b.active ? b.workers / BUILDINGS.farm.workers : 0;
+  return Math.floor((FARM_YIELD * fertility * staff * (drowned ? 100 - FLOOD.drownedPenalty : 100)) / 10_000);
+}
+
 function dailyGrowth(b: Building): number {
   if (!b.active) return 0;
   const full = (10_000 / GROWTH_DAYS) * (b.workers / BUILDINGS.farm.workers);

@@ -123,6 +123,16 @@ export const REASON_TEXT: Record<string, (p: P) => string> = {
   'beauty.none': (p) => `Quartier trop quelconque : ${p.now} sur ${p.goal}. Jardins, statues et temples aident, les ateliers nuisent.`,
 };
 
+/** Ce qu'une démolition fait perdre, en clair. Vide si rien d'important. */
+export function lossText(loss: { people: number; food: number; goods: number; works: boolean }): string[] {
+  const list: string[] = [];
+  if (loss.people > 0) list.push(plural(loss.people, 'habitant délogé', 'habitants délogés'));
+  if (loss.food > 0) list.push(`${n(loss.food)} de nourriture ${loss.food > 1 ? 'perdus' : 'perdu'}`);
+  if (loss.goods > 0) list.push(plural(loss.goods, 'marchandise perdue', 'marchandises perdues'));
+  if (loss.works) list.push('le chantier de la pyramide abandonné');
+  return list;
+}
+
 export const REFUSAL_TEXT: Record<Refusal, string> = {
   outside: 'Hors de la carte.',
   occupied: 'La place est prise.',
@@ -168,7 +178,7 @@ export const LOG_TEXT: Record<string, (p: P) => string> = {
   'fire.out': (p) => `Le feu est éteint à temps (${BUILDING_TEXT[p.type as BuildingType].name.toLowerCase()}).`,
   'fire.ruin': (p) => `${BUILDING_TEXT[p.type as BuildingType].name} : il ne reste que des ruines.`,
   'illness.start': () => 'Une maladie se déclare. Le médecin doit passer.',
-  'favor.low': () => 'Les dieux sont mécontents : la prochaine crue s’annonce mal.',
+  'favor.low': () => 'Les dieux se détournent : leurs crues seront trop faibles ou trop fortes. Un temple ou une fête les apaise.',
   'favor.feast': (p) => `La ville est en fête : ${p.gain} points de faveur divine.`,
   'trade.open': (p) => `Route commerciale ouverte avec ${PARTNER_TEXT[p.partner as PartnerId].name}.`,
   'trade.done': (p) => `Caravane de ${PARTNER_TEXT[p.partner as PartnerId].name} : ${[p.earned ? `${n(p.earned)} debens reçus` : '', p.spent ? `${n(p.spent)} debens payés` : ''].filter(Boolean).join(', ')}.`,
@@ -220,7 +230,7 @@ export const EVENT_TEXT: Record<EventId, { title: string; text: string; answers:
   },
   locusts: {
     title: 'Des sauterelles',
-    text: 'Un nuage sombre vient du sud. Dans deux jours, il sera au-dessus des blés.',
+    text: 'Un nuage sombre vient du sud. Il sera bientôt au-dessus des blés.',
     answers: [
       { label: 'Enfumer les champs', effect: `${EVENTS.locusts.cost} debens, récolte sauvée` },
       { label: 'Attendre', effect: `une chance sur deux de perdre ${EVENTS.locusts.loss} % des épis` },
@@ -287,7 +297,7 @@ export const ISSUE_TEXT: Record<string, (p: P) => string> = {
   fireRisk: (p) => `Risque de feu dans ${plural(Number(p.count), 'bâtiment', 'bâtiments')} : aucune ronde n’y passe.`,
   noClay: (p) => `${plural(Number(p.count), 'potier attend', 'potiers attendent')} de l’argile.`,
   bayFull: (p) => `${plural(Number(p.count), 'entrepôt a', 'entrepôts ont')} une réserve pleine : exportez, ou bâtissez-en un autre.`,
-  favor: () => 'Les dieux se détournent de la ville. La prochaine crue en souffrira.',
+  favor: () => 'Les dieux se détournent de la ville : les crues à venir en souffriront. Un temple ou une fête les apaise.',
 };
 
 export const DELIVERY_TEXT = {

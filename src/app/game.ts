@@ -6,7 +6,7 @@ import type { ScenarioId } from '../data/scenarios';
 import { SPEEDS, TICK_MS } from '../data/time';
 import { DEFAULT_PREFS, autosaveId, saveCity, writePrefs, type Prefs } from '../persistence/store';
 import { dateOf } from '../sim/calendar';
-import { apply, buildRefusal, rectTiles, roadRefusal, type Command, type Refusal, type Result } from '../sim/commands';
+import { apply, buildRefusal, demolitionLoss, rectTiles, refundOf, roadRefusal, type Command, type Refusal, type Result } from '../sim/commands';
 import { at, eachCell, xOf, yOf } from '../sim/grid';
 import { coverage } from '../sim/queries';
 import { tick } from '../sim/sim';
@@ -14,7 +14,7 @@ import { fertilityUnder } from '../sim/systems/flood';
 import type { Building, GameState } from '../sim/types';
 import { World, newGame, type GameEvent } from '../sim/world';
 import { WorldView, footprint, type CellMark, type Ghost } from '../render/view';
-import { BUILDING_TEXT, HOUSE_NAMES, REFUSAL_TEXT, n, plural } from '../text/fr';
+import { BUILDING_TEXT, HOUSE_NAMES, REFUSAL_TEXT, lossText, n, plural } from '../text/fr';
 import { showcaseWorld } from './showcase';
 import { Tutorial } from './tutorial';
 
@@ -63,6 +63,8 @@ export class Game {
   private lastFrame = 0;
   private lastUi = 0;
   private dragFrom = -1;
+  /** Case où l'on vient de bâtir : l'aperçu s'efface jusqu'au prochain mouvement, sinon il dirait « place prise ». */
+  private builtOn = -1;
   private hoverAt = 0;
   private raf = 0;
   private savedYear = 0;
@@ -288,6 +290,7 @@ export class Game {
   setTool(tool: Tool | null): void {
     this.tool = tool;
     this.dragFrom = -1;
+    this.builtOn = -1;
     if (tool) this.select(null);
     this.refreshGhost();
     this.notify();
@@ -317,6 +320,7 @@ export class Game {
     if (!this.tool && this.tip) this.setTip(null);
     if (t !== this.hover) {
       this.hover = t;
+      this.builtOn = -1;
       if (this.tool) this.refreshGhost();
     } else if (this.tip) this.notifyTip();
   }
@@ -373,6 +377,7 @@ export class Game {
         const r = apply(w, { type: 'build', building: tool.type, x, y });
         if (r.ok || !result.ok) result = r;
       }
+      if (result.ok) this.builtOn = this.hover;
     }
     if (!result.ok) this.onEvent({ type: 'warn', tile: -1 });
     this.refreshGhost(result.ok ? undefined : result.reason);
@@ -421,7 +426,7 @@ export class Game {
       this.setTip(null);
       return;
     }
-    if (hover < 0) {
+    if (hover < 0 || (hover === this.builtOn && this.dragFrom < 0)) {
       this.view.setGhost(this.guides.length ? { sprites: [], marks: this.guides } : null);
       this.setTip(null);
       return;
@@ -456,20 +461,20 @@ export class Game {
     const tiles = rectTiles(from, to);
     const marks: CellMark[] = tiles.map((t) => ({ t, color: COLORS.scar, alpha: 0.4 }));
     let refund = 0;
-    const seen = new Set<number>();
+    const doomed = new Set<Building>();
     for (const t of tiles) {
       const b = w.at(t);
-      if (!b || seen.has(b.id)) continue;
-      seen.add(b.id);
-      const recent = w.s.tick - b.born <= MONEY.regretDays * 8;
-      refund += Math.floor((BUILDINGS[b.type].cost * (recent ? 100 : MONEY.refund)) / 100);
+      if (!b || doomed.has(b)) continue;
+      doomed.add(b);
+      refund += refundOf(w, b);
       eachCell(b.x, b.y, BUILDINGS[b.type].size, (c) => marks.push({ t: c, color: COLORS.scar, alpha: 0.75 }));
     }
     this.view.setGhost({ sprites: [], marks });
+    const loss = lossText(demolitionLoss([...doomed]));
     this.setTip({
       title: 'Démolir',
-      lines: seen.size ? [`${plural(seen.size, 'bâtiment', 'bâtiments')}, ${n(refund)} debens rendus`] : ['Routes, bâtiments ou roseaux'],
-      tone: 'warn',
+      lines: doomed.size ? [`${plural(doomed.size, 'bâtiment', 'bâtiments')}, ${plural(refund, 'deben rendu', 'debens rendus')}`, ...loss] : ['Routes, bâtiments ou roseaux'],
+      tone: loss.length ? 'bad' : 'warn',
     });
   }
 

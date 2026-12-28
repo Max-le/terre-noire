@@ -8,7 +8,7 @@ import { TRADE_GOODS } from '../data/trade';
 import { dateOf, dayOfYear, daysBetween } from './calendar';
 import { CELLS, eachCell } from './grid';
 import { RoadSearch } from './path';
-import { harvestOf, projectedGrowth } from './systems/flood';
+import { nextHarvest } from './systems/flood';
 import { foodReserve } from './systems/goals';
 import { beautyAt, missingFor, needMet, supportedLevel } from './systems/housing';
 import { isOpen, roomFor, stored } from './systems/logistics';
@@ -155,17 +155,22 @@ export interface FoodOutlook {
   perMonth: number;
   /** Mois de réserve, Infinity si personne ne mange. */
   months: number;
-  /** Récolte attendue avec les effectifs actuels, et mois avant qu'elle arrive. */
+  /** Prochaine récolte attendue avec les effectifs actuels, et mois avant qu'elle arrive. */
   harvest: number;
   monthsToHarvest: number;
+  /** Grain déjà moissonné, que les porteurs rentrent. */
+  fields: number;
 }
 
 export function foodOutlook(w: World): FoodOutlook {
   let capacity = 0;
   let harvest = 0;
+  let fields = 0;
   for (const b of w.s.buildings) {
     if (b.type === 'granary') capacity += BUILDINGS.granary.capacity!;
-    if (b.farm) harvest += harvestOf(w, b, projectedGrowth(w, b)) + b.stock!.grain;
+    if (!b.farm) continue;
+    harvest += nextHarvest(w, b);
+    fields += b.stock!.grain;
   }
   const reserve = foodReserve(w);
   const perMonth = Math.round((w.s.stats.population * HOUSE_USE_PER_MONTH.food) / 100);
@@ -179,6 +184,7 @@ export function foodOutlook(w: World): FoodOutlook {
     months: perMonth > 0 ? reserve / perMonth : Infinity,
     harvest,
     monthsToHarvest: wait / DAYS_PER_MONTH,
+    fields,
   };
 }
 
@@ -206,8 +212,9 @@ export interface FoodMonth {
   month: number;
   /** Réserve attendue à la fin du mois. */
   reserve: number;
-  /** Grain rentré pendant ce mois. */
+  /** Grain qui arrive dans les greniers ce mois-là, et vrai si c'est une nouvelle moisson. */
   harvest: number;
+  reaped: boolean;
   /** Nourriture qui manquera ce mois-là. */
   missing: number;
 }
@@ -222,12 +229,24 @@ export function foodForecast(w: World): FoodMonth[] {
   const months: FoodMonth[] = [];
   for (let i = 0; i < 12; i++) {
     const month = ((start - 1 + i) % 12) + 1;
-    const harvest = month === MONTH_HARVEST ? f.harvest : 0;
+    // Pendant le mois de la moisson, le grain coupé est aux champs : la suivante est à un an d'ici.
+    const reaped = month === MONTH_HARVEST && i > 0;
+    const harvest = reaped ? f.harvest : i === 0 ? f.fields : 0;
     const wanted = reserve + harvest + fish - f.perMonth;
     reserve = Math.min(Math.max(0, wanted), Math.max(f.capacity, reserve));
-    months.push({ month, reserve: Math.round(reserve), harvest: Math.round(harvest), missing: Math.round(Math.max(0, -wanted)) });
+    months.push({ month, reserve: Math.round(reserve), harvest: Math.round(harvest), reaped, missing: Math.round(Math.max(0, -wanted)) });
   }
   return months;
+}
+
+/** Mois avant que les greniers soient vides, s'ils le sont avant la prochaine moisson, et mois avant celle-ci. */
+export function foodGap(months: readonly FoodMonth[]): { empty: number; wait: number } | null {
+  const empty = months.findIndex((m) => m.missing > 0);
+  if (empty < 0) return null;
+  const reaped = months.findIndex((m) => m.reaped);
+  // Au mois de la moisson, la suivante tombe juste au-delà des douze mois prévus.
+  const wait = reaped < 0 ? months.length : reaped;
+  return empty < wait ? { empty, wait } : null;
 }
 
 export interface Issue {
@@ -254,9 +273,8 @@ export function cityIssues(w: World): Issue[] {
   add('bad', 'burning', s.buildings.filter((b) => b.burning > 0));
   add('bad', 'sick', homes.filter((b) => b.house!.sick > 0));
   add('bad', 'hungry', homes.filter((b) => b.house!.level >= 3 && b.house!.grain + b.house!.fish <= 0));
-  if (relying && food.months < food.monthsToHarvest - 0.5) {
-    issues.push({ kind: food.months < 1 ? 'bad' : 'warn', key: 'shortage', params: { months: Math.floor(food.months), wait: Math.ceil(food.monthsToHarvest) }, tile: -1 });
-  }
+  const gap = relying ? foodGap(foodForecast(w)) : null;
+  if (gap) issues.push({ kind: gap.empty < 1 ? 'bad' : 'warn', key: 'shortage', params: { months: gap.empty, wait: gap.wait }, tile: -1 });
   if (s.money < 0) issues.push({ kind: 'bad', key: 'debt', params: { days: s.debtDays }, tile: -1 });
   add('warn', 'noRoad', s.buildings.filter((b) => BUILDINGS[b.type].needsRoad && !w.roadsBeside(b).length));
   const makers = s.buildings.filter((b) => (b.farm || BUILDINGS[b.type].makes) && w.roadsBeside(b).length > 0);
