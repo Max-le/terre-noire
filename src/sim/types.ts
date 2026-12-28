@@ -1,5 +1,6 @@
 import type { BuildingType, LaborGroup } from '../data/buildings';
 import type { Good } from '../data/goods';
+import type { PartnerId, TradeGood } from '../data/trade';
 
 export const DESERT = 0;
 export const PLAIN = 1;
@@ -63,6 +64,15 @@ export interface FarmState {
   drowned: boolean;
 }
 
+/** Chantier de la pyramide. */
+export interface SiteState {
+  /** Étages terminés. */
+  stage: number;
+  /** Pierre posée et journées faites dans l'étage en cours. */
+  used: number;
+  work: number;
+}
+
 export interface Building {
   id: number;
   type: BuildingType;
@@ -84,6 +94,7 @@ export interface Building {
   stock?: Stock;
   house?: HouseState;
   farm?: FarmState;
+  site?: SiteState;
 }
 
 export const WALKER_KINDS = [
@@ -95,7 +106,7 @@ export type WalkerKind = (typeof WALKER_KINDS)[number];
 export type ServiceKind = 'seller' | 'priest' | 'healer' | 'scribe' | 'warden';
 
 /** Raison du voyage d'une caravane. */
-export type Deal = 'gift' | 'palaceSells' | 'palaceBuys';
+export type Deal = 'gift' | 'palaceSells' | 'palaceBuys' | 'trade';
 
 export interface Walker {
   id: number;
@@ -114,6 +125,7 @@ export interface Walker {
   good?: Good;
   amount: number;
   deal?: Deal;
+  partner?: PartnerId;
   /** Pas faits depuis le départ, et tick du départ. */
   walked: number;
   since: number;
@@ -158,6 +170,19 @@ export interface CityStats {
   lostHarvest: number;
   /** Plus haute population atteinte. */
   peak: number;
+  /** Habitants morts de maladie. */
+  deaths: number;
+}
+
+/** Consigne du joueur pour un bien : garder `limit` unités, ou en acheter jusqu'à `limit`. */
+export interface TradeRule {
+  mode: 'none' | 'import' | 'export';
+  limit: number;
+}
+
+export interface TradeState {
+  routes: Partial<Record<PartnerId, boolean>>;
+  policy: Record<TradeGood, TradeRule>;
 }
 
 export type Outcome = 'playing' | 'won' | 'lost';
@@ -176,6 +201,14 @@ export interface GameState {
   buildings: Building[];
   walkers: Walker[];
   flood: FloodState;
+  /** Faveur des dieux, de 0 à 100. */
+  favor: number;
+  /** Prochaine fête possible, et fin de la joie de la dernière, en ticks. */
+  feastReady: number;
+  feastUntil: number;
+  /** Taux d'impôt, en pour cent. */
+  taxRate: number;
+  trade: TradeState;
   /** Accumulateur d'arrivées, en centièmes de groupe. */
   arrivals: number;
   /** Ordre d'embauche des familles de métiers. */

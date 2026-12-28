@@ -1,6 +1,7 @@
 /** Planche de tous les dessins, pour les juger d'un coup d'œil. */
 import { RES, type Art } from '../src/render/art/iso';
 import * as B from '../src/render/art/buildings';
+import * as W from '../src/render/art/works';
 import { palmArt, reedsArt, roadArt, rockArt, shrubArt } from '../src/render/art/land';
 import { PERSON_LOOKS, personArt } from '../src/render/art/people';
 
@@ -19,6 +20,21 @@ show('puits', B.wellArt());
 for (let s = 0; s <= 6; s++) show(`ferme ${s}`, B.farmArt(s));
 show('grenier', B.granaryArt());
 show('marché', B.marketArt());
+show('travaux pêcherie', W.fisheryArt());
+show('travaux glaisière', W.claypitArt());
+show('travaux potier', W.potterArt());
+show('travaux papetier', W.papermakerArt());
+show('travaux carrière', W.quarryArt());
+show('travaux entrepôt', W.warehouseArt());
+show('travaux temple', W.templeArt());
+show('travaux scribe', W.taxofficeArt());
+show('travaux garde', W.firehouseArt());
+show('travaux dispensaire', W.clinicArt());
+for (const v of [0, 1, 2]) show(`travaux jardin ${v}`, W.gardenArt(v));
+show('travaux statue', W.statueArt());
+for (const v of [0, 1]) show(`travaux ruine ${v}`, W.ruinArt(v));
+for (const f of [0, 2, 4]) show(`travaux feu ${f}`, W.flameArt(f));
+for (const s of [0, 1, 3, 6]) show(`pyramide ${s}`, W.pyramidArt(s));
 for (const m of [5, 10, 15, 3, 7, 1, 0]) show(`route ${m}`, roadArt(m, false));
 for (const m of [5, 10, 15]) show(`royale ${m}`, roadArt(m, true));
 for (const [h, n] of [[14, 1], [14, 2], [26, 3], [26, 4], [40, 5], [40, 6]] as const) show(`rocher ${h}`, rockArt(h, n));

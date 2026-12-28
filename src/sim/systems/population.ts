@@ -1,40 +1,64 @@
-import { MIGRATION, WORKER_SHARE } from '../../data/balance';
+import { FAVOR, MIGRATION, TAX, WORKER_SHARE } from '../../data/balance';
 import { BUILDINGS } from '../../data/buildings';
 import { HOUSE_LEVELS } from '../../data/housing';
 import { landPath } from '../path';
+import { STAGES } from './monument';
 import type { Building, Walker } from '../types';
 import type { World } from '../world';
 
 /** Un bâtiment peut-il employer du monde ? */
 export const canHire = (w: World, b: Building): boolean =>
-  b.active && !b.burning && BUILDINGS[b.type].workers > 0 && w.roadsBeside(b).length > 0;
+  b.active && !b.burning && BUILDINGS[b.type].workers > 0 && w.roadsBeside(b).length > 0 && !(b.site && b.site.stage >= STAGES);
 
 /** Compte la population puis répartit les bras, famille de métiers par famille de métiers. */
 export function laborDay(w: World): void {
   const { stats, laborOrder } = w.s;
   let population = 0;
-  for (const b of w.s.buildings) if (b.house) population += b.house.pop;
+  let healthy = 0;
+  for (const b of w.s.buildings) {
+    if (!b.house) continue;
+    population += b.house.pop;
+    if (b.house.sick <= 0) healthy += b.house.pop;
+  }
   stats.population = population;
   stats.peak = Math.max(stats.peak, population);
-  stats.workers = Math.floor((population * WORKER_SHARE) / 100);
+  stats.workers = Math.floor((healthy * WORKER_SHARE) / 100);
 
   let free = stats.workers;
   stats.jobs = 0;
-  for (const group of laborOrder) {
-    const team = w.s.buildings.filter((b) => BUILDINGS[b.type].labor === group);
-    const hiring = team.filter((b) => canHire(w, b));
-    for (const b of team) b.workers = 0;
-    const need = hiring.reduce((sum, b) => sum + BUILDINGS[b.type].workers, 0);
-    stats.jobs += need;
+  const teams = laborOrder.map((group) => {
+    const hiring: Building[] = [];
+    for (const b of w.s.buildings) {
+      if (BUILDINGS[b.type].labor !== group) continue;
+      b.workers = 0;
+      if (canHire(w, b)) hiring.push(b);
+    }
+    return hiring;
+  });
+  // Service minimum : chaque bâtiment garde une personne, pour que rien ne ferme tout à fait.
+  for (const team of teams) {
+    for (const b of team) {
+      stats.jobs += BUILDINGS[b.type].workers;
+      if (free > 0) {
+        b.workers = 1;
+        free--;
+      }
+    }
+  }
+  // Puis chaque famille se remplit dans l'ordre voulu par le joueur, à parts égales.
+  for (const team of teams) {
+    const need = team.reduce((sum, b) => sum + BUILDINGS[b.type].workers - b.workers, 0);
+    if (need <= 0) continue;
     const given = Math.min(need, free);
     free -= given;
     let left = given;
-    for (const b of hiring) {
-      b.workers = Math.floor((BUILDINGS[b.type].workers * given) / need);
-      left -= b.workers;
+    for (const b of team) {
+      const extra = Math.floor(((BUILDINGS[b.type].workers - b.workers) * given) / need);
+      b.workers += extra;
+      left -= extra;
     }
     // Les bras restants vont aux plus anciens bâtiments.
-    for (const b of hiring) {
+    for (const b of team) {
       if (left <= 0) break;
       if (b.workers < BUILDINGS[b.type].workers) {
         b.workers++;
@@ -46,7 +70,7 @@ export function laborDay(w: World): void {
 }
 
 export interface MoraleFactor {
-  key: 'base' | 'water' | 'food' | 'jobs' | 'debt';
+  key: 'base' | 'water' | 'food' | 'jobs' | 'debt' | 'taxes' | 'favor' | 'feast' | 'sick';
   value: number;
 }
 
@@ -56,12 +80,14 @@ export function moraleFactors(w: World): MoraleFactor[] {
   let people = 0;
   let wet = 0;
   let fed = 0;
+  let sick = 0;
   for (const b of w.s.buildings) {
     const h = b.house;
     if (!h || h.pop <= 0) continue;
     people += h.pop;
     if (w.hasWater(b)) wet += h.pop;
     if (h.grain + h.fish > 0) fed += h.pop;
+    if (h.sick > 0) sick += h.pop;
   }
   const factors: MoraleFactor[] = [{ key: 'base', value: 50 }];
   if (people > 0) {
@@ -71,6 +97,16 @@ export function moraleFactors(w: World): MoraleFactor[] {
   const idle = stats.workers > 0 ? (stats.workers - stats.employed) / stats.workers : 0;
   if (stats.population >= 40 && idle > 0.25) factors.push({ key: 'jobs', value: -Math.round((idle - 0.25) * 30) });
   if (w.s.money < 0) factors.push({ key: 'debt', value: -10 });
+  if (w.def.unlocked.includes('taxoffice')) {
+    const value = Math.round((TAX.normal - w.s.taxRate) * TAX.moralePerPoint);
+    if (value) factors.push({ key: 'taxes', value });
+  }
+  if (w.def.unlocked.includes('temple')) {
+    const value = Math.round((w.s.favor - FAVOR.start) / 8);
+    if (value) factors.push({ key: 'favor', value });
+    if (w.s.tick < w.s.feastUntil) factors.push({ key: 'feast', value: 10 });
+  }
+  if (sick > 0) factors.push({ key: 'sick', value: -Math.min(20, 4 + Math.round((40 * sick) / people)) });
   return factors;
 }
 

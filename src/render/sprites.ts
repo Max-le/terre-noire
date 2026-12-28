@@ -8,6 +8,7 @@ import { DESERT, PLAIN, REEDS, ROCK, type Building, type MapState, type Walker }
 import type { World } from '../sim/world';
 import { Atlas, type Stamp } from './atlas';
 import * as B from './art/buildings';
+import * as W from './art/works';
 import { palmArt, reedsArt, roadArt, rockArt, shrubArt } from './art/land';
 import { PERSON_LOOKS, WALK_FRAMES, personArt, type PersonLook } from './art/people';
 import { SIGNS, cellArt, sparkArt, type SignName } from './art/signs';
@@ -20,6 +21,24 @@ export function buildAtlas(): Atlas {
   atlas.add('well', B.wellArt());
   atlas.add('granary', B.granaryArt());
   atlas.add('market', B.marketArt());
+  atlas.add('fishery', W.fisheryArt());
+  atlas.add('claypit', W.claypitArt());
+  atlas.add('potter', W.potterArt());
+  atlas.add('papermaker', W.papermakerArt());
+  atlas.add('quarry', W.quarryArt());
+  atlas.add('warehouse', W.warehouseArt());
+  atlas.add('temple', W.templeArt());
+  atlas.add('taxoffice', W.taxofficeArt());
+  atlas.add('firehouse', W.firehouseArt());
+  atlas.add('clinic', W.clinicArt());
+  atlas.add('statue', W.statueArt());
+  for (let v = 0; v < 3; v++) {
+    atlas.add(`garden-${v}`, W.gardenArt(v));
+    atlas.add(`ruin-${v}`, W.ruinArt(v));
+  }
+  for (let s = 0; s <= 6; s++) atlas.add(`pyramid-${s}`, W.pyramidArt(s));
+  for (let f = 0; f < W.FLAME_FRAMES; f++) atlas.add(`flame-${f}`, W.flameArt(f));
+  atlas.add('smoke', W.smokeArt());
   for (let m = 0; m < 16; m++) {
     atlas.add(`road-${m}`, roadArt(m, false));
     atlas.add(`royal-${m}`, roadArt(m, true));
@@ -49,6 +68,8 @@ const waterLine = (level: number): number => level / 10;
 export function buildingKey(w: World, b: Building): string {
   if (b.house) return `house-${b.house.level}`;
   if (b.farm) return `farm-${farmStage(w, b)}`;
+  if (b.site) return `pyramid-${b.site.stage}`;
+  if (b.type === 'garden' || b.type === 'ruin') return `${b.type}-${scatter(b.y * 64 + b.x) % 3}`;
   return b.type;
 }
 
@@ -65,7 +86,12 @@ function farmStage(w: World, b: Building): number {
 }
 
 /** Dessin montré pendant le placement. */
-export const previewKey = (type: BuildingType): string => (type === 'house' ? 'house-0' : type === 'farm' ? 'farm-2' : type);
+export const previewKey = (type: BuildingType): string =>
+  type === 'house' ? 'house-0' : type === 'farm' ? 'farm-2' : type === 'pyramid' ? 'pyramid-0' : type === 'garden' || type === 'ruin' ? `${type}-0` : type;
+
+/** Dessin montré dans le menu. */
+export const menuKey = (type: BuildingType): string =>
+  type === 'house' ? 'house-3' : type === 'farm' ? 'farm-4' : type === 'pyramid' ? 'pyramid-6' : previewKey(type);
 
 /** Relief naturel posé sur une case, ou null. */
 export function sceneryKey(map: MapState, t: number): string | null {

@@ -1,8 +1,10 @@
 import type { ComponentChildren } from 'preact';
-import { PALACE } from '../data/balance';
+import { FIRE, PALACE } from '../data/balance';
 import { BUILDINGS } from '../data/buildings';
-import { GOODS } from '../data/goods';
+import { GOODS, WAREHOUSE_BAY } from '../data/goods';
 import { HOUSE_LEVELS } from '../data/housing';
+import { PYRAMID_STAGES } from '../data/monument';
+import { TRADE_GOODS } from '../data/trade';
 import { MONTH_HARVEST, MONTH_SOWING } from '../data/time';
 import { refundOf } from '../sim/commands';
 import { dateOf } from '../sim/calendar';
@@ -10,7 +12,9 @@ import { eachCell } from '../sim/grid';
 import { houseReport, serviceReport, type NeedStatus } from '../sim/queries';
 import { fertilityUnder, harvestOf, projectedGrowth } from '../sim/systems/flood';
 import { stored } from '../sim/systems/logistics';
+import { STAGES, siteHands, siteProgress } from '../sim/systems/monument';
 import { palaceRefusal, type PalaceDeal } from '../sim/systems/palace';
+import { OUTPUT_LIMIT, monthlyOutput } from '../sim/systems/production';
 import { SERVICE_OF } from '../sim/systems/services';
 import type { Building, Walker } from '../sim/types';
 import { BUILDING_TEXT, GOOD_TEXT, HOUSE_NAMES, NEED_TEXT, REASON_TEXT, REFUSAL_TEXT, WALKER_TEXT, n, plural } from '../text/fr';
@@ -71,6 +75,8 @@ function HouseCard({ b }: { b: Building }) {
   const line = h.level === 0 ? (h.incoming > 0 ? `${plural(h.incoming, 'personne arrive', 'personnes arrivent')}` : 'En attente d’habitants') : `${plural(h.pop, 'habitant', 'habitants')} sur ${capacity}`;
   return (
     <Sheet title={HOUSE_NAMES[h.level]!} image={game.view.buildingThumb(b, 84, 66)} line={line}>
+      {h.sick > 0 && <p class="verdict bad"><Icon.alert /><span>Maison malade, encore {plural(h.sick, 'jour', 'jours')}. Personne n’y travaille. Un médecin la guérirait aussitôt.</span></p>}
+      {b.burning > 0 && <p class="verdict bad"><Icon.alert /><span>La maison brûle !</span></p>}
       {r.downIn > 0 && r.cause && (
         <p class="verdict bad" data-testid="verdict">
           <Icon.down />
@@ -135,9 +141,16 @@ function BuildingCard({ b }: { b: Building }) {
           </Row>
         )}
         {b.farm && <FarmRows b={b} />}
-        {(b.type === 'granary' || b.type === 'warehouse' || b.type === 'market') && <StockRows b={b} />}
+        {(b.type === 'granary' || b.type === 'market') && <StockRows b={b} />}
+        {b.type === 'warehouse' && TRADE_GOODS.map((g) => (
+          <Row key={g} label={GOOD_TEXT[g]} tone={b.stock![g] >= WAREHOUSE_BAY ? 'warn' : undefined}>{n(b.stock![g])} sur {n(WAREHOUSE_BAY)} <Meter value={b.stock![g]} max={WAREHOUSE_BAY} tone={b.stock![g] >= WAREHOUSE_BAY ? 'warn' : 'good'} /></Row>
+        ))}
         {SERVICE_OF[b.type] && <ServiceRows b={b} />}
         {b.type === 'well' && <Row label="Portée">{def.radius} cases</Row>}
+        {def.makes && <MakerRows b={b} />}
+        {b.site && <SiteRows b={b} />}
+        {def.beauty && b.type !== 'ruin' && <Row label="Voisinage">{def.beauty.value > 0 ? 'embellit' : 'enlaidit'} à {def.beauty.radius} cases</Row>}
+        {def.fire > 0 && w.def.hazards && <Row label="Risque de feu" tone={b.fire > FIRE.danger ? 'warn' : undefined}>{b.burning ? 'en flammes !' : `${Math.round(b.fire)} %`} <Meter value={b.fire} max={100} tone={b.fire > FIRE.danger ? 'bad' : 'good'} /></Row>}
         {def.upkeep > 0 && <Row label="Entretien">{plural(def.upkeep, 'deben', 'debens')} par mois</Row>}
       </dl>
       {b.type === 'granary' && <Palace />}
@@ -191,6 +204,32 @@ function StockRows({ b }: { b: Building }) {
       {b.type !== 'market' && <Row label="Stock">{n(total)} sur {n(capacity)} <Meter value={total} max={capacity} tone={total >= capacity ? 'warn' : 'good'} /></Row>}
       {goods.map((g) => <Row key={g} label={GOOD_TEXT[g]}>{n(b.stock![g])}</Row>)}
       {!goods.length && <Row label="Étals" tone="warn">vides</Row>}
+    </>
+  );
+}
+
+function MakerRows({ b }: { b: Building }) {
+  const { makes } = BUILDINGS[b.type];
+  const { good, perMonth, uses } = makes!;
+  return (
+    <>
+      <Row label="Production">{n(Math.round(monthlyOutput(b)))} {GOOD_TEXT[good].toLowerCase()} par mois sur {perMonth}</Row>
+      {uses && <Row label={GOOD_TEXT[uses.good]} tone={b.stock![uses.good] < uses.perUnit ? 'warn' : undefined}>{b.stock![uses.good] < uses.perUnit ? 'en attente de livraison' : `${n(b.stock![uses.good])} en réserve`}</Row>}
+      {b.stock![good] > 0 && <Row label="À livrer" tone={b.stock![good] >= OUTPUT_LIMIT ? 'warn' : undefined}>{n(b.stock![good])}{b.stock![good] >= OUTPUT_LIMIT ? ', aucun entrepôt n’a de place' : ''}</Row>}
+    </>
+  );
+}
+
+function SiteRows({ b }: { b: Building }) {
+  const { w } = useWorld();
+  const site = b.site!;
+  const stage = PYRAMID_STAGES[site.stage];
+  return (
+    <>
+      <Row label="Étages">{site.stage} sur {STAGES} <Meter value={siteProgress(b)} max={1} tone="good" /></Row>
+      {stage && <Row label="Pierre posée">{n(site.used)} sur {n(stage.stone)}</Row>}
+      {stage && <Row label="Pierre sur place" tone={b.stock!.stone === 0 ? 'warn' : undefined}>{n(b.stock!.stone)}</Row>}
+      {stage && <Row label="Bras aujourd’hui">{n(siteHands(w, b))}</Row>}
     </>
   );
 }

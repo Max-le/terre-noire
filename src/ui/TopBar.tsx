@@ -1,32 +1,34 @@
 import { HOUSE_LEVELS } from '../data/housing';
 import { DAYS_PER_YEAR, dateOf, dayOfYear } from '../sim/calendar';
-import { foodOutlook } from '../sim/queries';
-import { monthlyGrant, monthlyUpkeep } from '../sim/systems/finance';
+import { cityIssues, foodOutlook } from '../sim/queries';
+import { monthlyGrant, monthlyTaxes, monthlyUpkeep } from '../sim/systems/finance';
 import { SCENARIO_TEXT, SEASONS, n } from '../text/fr';
 import type { ScenarioId } from '../data/scenarios';
-import type { ComponentChildren } from 'preact';
+import type { AdviceId } from './Advisors';
 import { Icon, type IconName } from './icons';
 import { useWorld } from './hooks';
 
-function Figure(props: { icon: IconName; label: string; value: string; note?: string; tone?: 'bad' | 'warn'; title: string; id: string }) {
+function Figure(props: { icon: IconName; value: string; note: string; tone?: 'bad' | 'warn'; title: string; id: string; onClick: () => void }) {
   const I = Icon[props.icon];
   return (
-    <div class={`figure ${props.tone ?? ''}`} title={props.title} data-testid={props.id}>
+    <button type="button" class={`figure ${props.tone ?? ''}`} title={props.title} data-testid={props.id} onClick={props.onClick}>
       <I />
-      <div>
+      <span class="figure-text">
         <strong>{props.value}</strong>
-        <span>{props.note ?? props.label}</span>
-      </div>
-    </div>
+        <span>{props.note}</span>
+      </span>
+    </button>
   );
 }
 
-export function TopBar(props: { onMenu: () => void; children?: ComponentChildren }) {
+export function TopBar(props: { onMenu: () => void; onAdvice: (id: AdviceId) => void }) {
   const { game, w } = useWorld();
   const { s } = w;
   const d = dateOf(s.tick);
   const food = foodOutlook(w);
-  const flow = monthlyGrant(w) - monthlyUpkeep(w);
+  const flow = monthlyGrant(w) + monthlyTaxes(w).due - monthlyUpkeep(w);
+  const issues = cityIssues(w);
+  const urgent = issues.filter((i) => i.kind === 'bad').length;
   let room = 0;
   for (const b of s.buildings) if (b.house) room += HOUSE_LEVELS[b.house.level]!.capacity;
   const lacking = s.stats.jobs - s.stats.employed;
@@ -44,17 +46,20 @@ export function TopBar(props: { onMenu: () => void; children?: ComponentChildren
         <span>{text.place}</span>
       </div>
       <div class="figures">
-        <Figure id="money" icon="coin" label="debens" value={n(s.money)} note={`${flow >= 0 ? '+' : ''}${n(flow)} par mois`} tone={s.money < 0 ? 'bad' : undefined}
-          title="Trésor, en debens. Dotation du palais moins entretien des bâtiments." />
-        <Figure id="population" icon="people" label="habitants" value={n(s.stats.population)} note={`habitants, ${n(room)} places`} title="Habitants, et places dans les maisons." />
-        <Figure id="workers" icon="work" label="bras" value={`${n(s.stats.employed)}/${n(s.stats.jobs)}`} note={lacking > 0 ? `postes, il manque ${n(lacking)}` : idle > 0 ? `postes, ${n(idle)} sans travail` : 'postes occupés'}
-          tone={lacking > 0 ? 'warn' : undefined} title="Postes occupés sur postes ouverts. Quatre habitants sur dix travaillent." />
-        <Figure id="food" icon="grain" label="réserve" value={Number.isFinite(months) ? `${n(Math.floor(months * 10) / 10)} mois` : n(food.reserve)}
-          note={d.month === 10 ? 'de grain, moisson en cours' : `de grain, moisson dans ${n(Math.ceil(food.monthsToHarvest))}`} tone={short ? (months < 1 ? 'bad' : 'warn') : undefined}
+        <Figure id="money" icon="coin" value={n(s.money)} note={`${flow >= 0 ? '+' : '−'}${n(Math.abs(flow))} par mois`} tone={s.money < 0 ? 'bad' : undefined} onClick={() => props.onAdvice('money')}
+          title="Trésor, en debens. Cliquez pour les comptes." />
+        <Figure id="population" icon="people" value={n(s.stats.population)} note={`pour ${n(room)} places`} onClick={() => props.onAdvice('city')} title="Habitants, et places dans les maisons." />
+        <Figure id="workers" icon="work" onClick={() => props.onAdvice('work')} value={`${n(s.stats.employed)}/${n(s.stats.jobs)}`} note={lacking > 0 ? `il manque ${n(lacking)}` : idle > 0 ? `${n(idle)} sans travail` : 'au travail'}
+          tone={lacking > 0 ? 'warn' : undefined} title="Postes occupés sur postes ouverts. Environ un habitant sur trois travaille." />
+        <Figure id="food" icon="grain" onClick={() => props.onAdvice('food')} value={Number.isFinite(months) ? `${n(Math.floor(months * 10) / 10)} mois` : n(food.reserve)}
+          note={d.month === 10 ? 'moisson en cours' : `moisson dans ${n(Math.ceil(food.monthsToHarvest))}`} tone={short ? (months < 1 ? 'bad' : 'warn') : undefined}
           title={`Réserve : ${n(food.reserve)}. Consommation : ${n(food.perMonth)} par mois. Prochaine récolte attendue : ${n(food.harvest)}.`} />
-        <Figure id="morale" icon={s.morale < 35 ? 'moodLow' : 'mood'} label="moral" value={String(s.morale)} note="moral" tone={s.morale < 30 ? 'bad' : undefined}
+        <Figure id="morale" icon={s.morale < 35 ? 'moodLow' : 'mood'} onClick={() => props.onAdvice('city')} value={String(s.morale)} note="moral" tone={s.morale < 30 ? 'bad' : undefined}
           title="Le moral attire les nouveaux venus. En dessous de 30, plus personne ne vient." />
       </div>
+      <button type="button" class={`council ${urgent ? 'bad' : issues.length ? 'warn' : ''}`} data-testid="council" title="Consulter les conseillers (C)" onClick={() => props.onAdvice('city')}>
+        Conseil{issues.length > 0 && <em>{issues.length}</em>}
+      </button>
       <Year />
       <div class="speeds" role="group" aria-label="Vitesse du jeu">
         <button type="button" class={game.speed === 0 ? 'on' : ''} aria-pressed={game.speed === 0} title="Pause (espace)" aria-label="Pause" onClick={() => game.setSpeed(0)}><Icon.pause /></button>

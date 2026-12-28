@@ -1,26 +1,33 @@
 import { BUILDINGS, LABOR_GROUPS, type BuildingType } from '../data/buildings';
-import { MIGRATION, WALKERS } from '../data/balance';
+import { FAVOR, MIGRATION, TAX, WALKERS } from '../data/balance';
 import { GOODS } from '../data/goods';
 import { MAPS } from '../data/maps';
 import { SCENARIOS, type ScenarioDef, type ScenarioId } from '../data/scenarios';
 import { TICKS_PER_DAY } from '../data/time';
+import { TRADE_GOODS } from '../data/trade';
 import { START_TICK } from './calendar';
 import { CELLS, SIZE, at, distToSquare, eachCell, inMap, xOf, yOf } from './grid';
 import { generateMap } from './mapgen';
 import { RoadSearch, landPath } from './path';
 import {
   LEDGER_KEYS, PLAIN, DESERT, WALKER_KINDS,
-  type Building, type GameState, type HouseState, type Ledger, type LedgerKey, type LogKind, type Stock,
+  type Building, type GameState, type HouseState, type Ledger, type LedgerKey, type LogKind, type Stock, type TradeState,
   type Walker, type WalkerKind,
 } from './types';
 
 /** Signaux ponctuels pour les sons et l'affichage. Ils ne sont pas enregistrés. */
 export interface GameEvent {
-  type: 'built' | 'demolished' | 'upgrade' | 'decay' | 'coin' | 'good' | 'warn' | 'bad' | 'flood' | 'harvest' | 'won' | 'lost';
+  type:
+    | 'built' | 'demolished' | 'upgrade' | 'decay' | 'coin' | 'good' | 'warn' | 'bad' | 'flood' | 'harvest' | 'feast' | 'stage' | 'monument'
+    | 'won' | 'lost';
   tile: number;
 }
 
 const LOG_LIMIT = 80;
+
+/** Ces bâtiments gardent des biens. */
+export const hasStock = (type: BuildingType): boolean =>
+  !!BUILDINGS[type].capacity || !!BUILDINGS[type].makes || type === 'farm' || type === 'pyramid';
 
 export const emptyLedger = (): Ledger => Object.fromEntries(LEDGER_KEYS.map((k) => [k, 0])) as Ledger;
 export const emptyStock = (): Stock => Object.fromEntries(GOODS.map((g) => [g, 0])) as Stock;
@@ -45,10 +52,18 @@ export function newGame(scenario: ScenarioId): GameState {
     buildings: [],
     walkers: [],
     flood: { level: 80, height: 0, forecastMin: 0, forecastMax: 0, history: [] },
+    favor: FAVOR.start,
+    feastReady: 0,
+    feastUntil: 0,
+    taxRate: TAX.normal,
+    trade: {
+      routes: {},
+      policy: Object.fromEntries(TRADE_GOODS.map((g) => [g, { mode: 'none', limit: 0 }])) as TradeState['policy'],
+    },
     arrivals: MIGRATION.firstWave * 100,
     laborOrder: [...LABOR_GROUPS],
     ledger: { year: emptyLedger(), last: emptyLedger() },
-    stats: { population: 0, workers: 0, jobs: 0, employed: 0, lastHarvest: 0, lostHarvest: 0, peak: 0 },
+    stats: { population: 0, workers: 0, jobs: 0, employed: 0, lastHarvest: 0, lostHarvest: 0, peak: 0, deaths: 0 },
     log: [],
     cooldowns: {},
     giftSent: false,
@@ -79,6 +94,7 @@ export class World {
   private near = new Map<number, number[]>();
   private served = new Map<number, Building[]>();
   private watered: Uint8Array | null = null;
+  private pleasant: Int16Array | null = null;
 
   constructor(state: GameState) {
     this.s = state;
@@ -104,8 +120,8 @@ export class World {
     };
     if (type === 'house') b.house = newHouse();
     if (type === 'farm') b.farm = { growth: 0, drowned: false };
-    const def = BUILDINGS[type];
-    if (def.capacity || def.makes || type === 'farm') b.stock = emptyStock();
+    if (type === 'pyramid') b.site = { stage: 0, used: 0, work: 0 };
+    if (hasStock(type)) b.stock = emptyStock();
     this.s.buildings.push(b);
     this.indexBuilding(b);
     this.changed();
@@ -136,6 +152,7 @@ export class World {
     this.near.clear();
     this.served.clear();
     this.watered = null;
+    this.pleasant = null;
   }
 
   // --- Voisinage -----------------------------------------------------------------------------
@@ -209,6 +226,24 @@ export class World {
         map[t] = 1;
       });
     }
+    return map;
+  }
+
+  /** Cadre de vie de chaque case : agréments et nuisances des bâtiments voisins. */
+  beautyMap(): Int16Array {
+    if (this.pleasant) return this.pleasant;
+    const map = new Int16Array(CELLS);
+    for (const b of this.s.buildings) {
+      const { beauty, size } = BUILDINGS[b.type];
+      if (!beauty) continue;
+      const r = beauty.radius;
+      eachCell(b.x - r, b.y - r, size + 2 * r, (t, cx, cy) => {
+        const d = distToSquare(cx, cy, b.x, b.y, size);
+        // L'effet s'affaiblit avec la distance.
+        if (d > 0) map[t]! += Math.round((beauty.value * (r + 1 - d)) / r);
+      });
+    }
+    this.pleasant = map;
     return map;
   }
 

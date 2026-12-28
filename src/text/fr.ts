@@ -2,6 +2,7 @@ import type { BuildingType, LaborGroup, MenuGroup } from '../data/buildings';
 import type { Good } from '../data/goods';
 import type { Need } from '../data/housing';
 import type { ScenarioId } from '../data/scenarios';
+import type { PartnerId } from '../data/trade';
 import type { Refusal } from '../sim/commands';
 import type { LedgerKey, WalkerKind } from '../sim/types';
 
@@ -81,6 +82,29 @@ export const REASON_TEXT: Record<string, (p: P) => string> = {
   'food.noGranary': () => 'La ville n’a pas de grenier.',
   'food.empty': () => 'Les greniers sont vides.',
   'food.onTheWay': () => 'Le marché attend sa livraison.',
+  'religion.ok': (p) => `Un prêtre est passé il y a ${p.days} jours.`,
+  'religion.building': () => 'La ville n’a pas de temple.',
+  'religion.far': (p) => `Aucun temple à moins de ${p.range} pas de route.`,
+  'religion.idle': () => 'Le temple le plus proche n’a pas de bras.',
+  'religion.waiting': () => 'Le prêtre n’est pas encore passé.',
+  'religion.slow': (p) => `Dernier passage il y a ${p.days} jours. Le temple a trop de maisons à visiter.`,
+  'health.ok': (p) => `Un médecin est passé il y a ${p.days} jours.`,
+  'health.building': () => 'La ville n’a pas de dispensaire.',
+  'health.far': (p) => `Aucun dispensaire à moins de ${p.range} pas de route.`,
+  'health.idle': () => 'Le dispensaire le plus proche n’a pas de bras.',
+  'health.waiting': () => 'Le médecin n’est pas encore passé.',
+  'health.slow': (p) => `Dernier passage il y a ${p.days} jours. Le dispensaire a trop de maisons à visiter.`,
+  'pottery.ok': () => 'Il reste de la vaisselle.',
+  'pottery.stock': () => 'Aucun entrepôt n’a de poterie.',
+  'pottery.market': () => 'Le marchand n’en a pas encore apporté.',
+  'papyrus.ok': () => 'Il reste du papyrus.',
+  'papyrus.stock': () => 'Aucun entrepôt n’a de papyrus.',
+  'papyrus.market': () => 'Le marchand n’en a pas encore apporté.',
+  'variety.ok': () => 'Du grain et du poisson.',
+  'variety.grain': () => 'Il manque du grain.',
+  'variety.fish': () => 'Il manque du poisson : il vient des pêcheries.',
+  'beauty.ok': (p) => `Quartier agréable (${p.now}).`,
+  'beauty.none': (p) => `Quartier trop quelconque : ${p.now} sur ${p.goal}. Jardins, statues et temples aident, les ateliers nuisent.`,
 };
 
 export const REFUSAL_TEXT: Record<Refusal, string> = {
@@ -99,6 +123,8 @@ export const REFUSAL_TEXT: Record<Refusal, string> = {
   granary: 'Il faut un grenier ouvert avec de la place.',
   noGrain: 'Il faut 400 grains dans un même grenier.',
   busy: 'La caravane du palais est déjà en route.',
+  wait: 'Il faut laisser passer un peu de temps.',
+  open: 'Cette route est déjà ouverte.',
   invalid: 'Ordre incompris.',
 };
 
@@ -108,9 +134,28 @@ export const LOG_TEXT: Record<string, (p: P) => string> = {
   'flood.weak': (p) => `Crue faible, ${p.height} coudées : ${p.share} % de la plaine seulement reçoit du limon.`,
   'flood.destructive': (p) => `Crue violente, ${p.height} coudées ! Les fermes basses sont noyées : demi-récolte pour elles.`,
   'harvest.done': (p) => `Moisson : ${n(p.total!)} grains dans ${plural(Number(p.farms), 'ferme', 'fermes')}.`,
+  'harvest.noRoom': (p) => `Les greniers n’ont de place que pour ${n(p.room!)} grains. Le reste, ${n(p.extra!)}, sera perdu à la crue : bâtissez un grenier ou vendez du grain.`,
   'harvest.lost': (p) => `L’eau emporte ${n(p.lost!)} grains restés aux champs, faute de place dans les greniers.`,
   'house.decay.water': () => 'Des maisons déclinent : elles n’ont plus d’eau.',
   'house.decay.food': () => 'Des maisons déclinent : elles n’ont plus rien à manger.',
+  'house.decay.religion': () => 'Des maisons déclinent : aucun prêtre ne passe plus.',
+  'house.decay.pottery': () => 'Des maisons déclinent : elles n’ont plus de poterie.',
+  'house.decay.health': () => 'Des maisons déclinent : aucun médecin ne passe plus.',
+  'house.decay.variety': () => 'Des maisons déclinent : elles n’ont plus qu’un seul aliment.',
+  'house.decay.beauty': () => 'Des maisons déclinent : leur quartier s’est enlaidi.',
+  'house.decay.papyrus': () => 'Des maisons déclinent : elles n’ont plus de papyrus.',
+  'fire.start': (p) => `Au feu ! ${BUILDING_TEXT[p.type as BuildingType].name} en flammes.`,
+  'fire.out': (p) => `Feu éteint : ${BUILDING_TEXT[p.type as BuildingType].name.toLowerCase()} sauvé de justesse.`,
+  'fire.ruin': (p) => `${BUILDING_TEXT[p.type as BuildingType].name} : il ne reste que des ruines.`,
+  'illness.start': () => 'Une maladie se déclare. Le médecin doit passer.',
+  'favor.low': () => 'Les dieux sont mécontents : la prochaine crue s’annonce mal.',
+  'favor.feast': (p) => `La ville est en fête : ${p.gain} points de faveur divine.`,
+  'trade.open': (p) => `Route commerciale ouverte avec ${PARTNER_TEXT[p.partner as PartnerId].name}.`,
+  'trade.done': (p) => `Caravane de ${PARTNER_TEXT[p.partner as PartnerId].name} : ${[p.earned ? `${n(p.earned)} debens reçus` : '', p.spent ? `${n(p.spent)} debens payés` : ''].filter(Boolean).join(', ')}.`,
+  'trade.nothing': (p) => `La caravane de ${PARTNER_TEXT[p.partner as PartnerId].name} repart sans rien échanger.`,
+  'trade.noWarehouse': (p) => `La caravane de ${PARTNER_TEXT[p.partner as PartnerId].name} ne trouve pas d’entrepôt ouvert.`,
+  'site.stage': (p) => `Pyramide : étage ${p.stage} sur ${p.stages} terminé.`,
+  'site.done': () => 'La pyramide est achevée. Sa pointe d’or brille au-dessus du fleuve.',
   'house.unreachable': () => 'Des arrivants ne trouvent pas de chemin jusqu’à une maison.',
   'city.leaving': () => 'Le moral est si bas que des familles quittent la ville.',
   'gift.sent': (p) => `Premier grenier ouvert : le palais vous offre ${n(p.amount!)} grains, la caravane arrive.`,
@@ -123,6 +168,37 @@ export const LOG_TEXT: Record<string, (p: P) => string> = {
   'debt.half': () => 'Six mois de dette. Le palais perd patience.',
 };
 
+/** Points à surveiller, dans le conseil de la ville. */
+export const ISSUE_TEXT: Record<string, (p: P) => string> = {
+  burning: (p) => `${plural(Number(p.count), 'bâtiment brûle', 'bâtiments brûlent')}.`,
+  sick: (p) => `${plural(Number(p.count), 'maison malade', 'maisons malades')} : un médecin doit y passer.`,
+  hungry: (p) => `${plural(Number(p.count), 'maison n’a', 'maisons n’ont')} plus rien à manger.`,
+  shortage: (p) => (Number(p.months) < 1 ? `Les greniers sont presque vides et la moisson est dans ${p.wait} mois.` : `Il reste ${p.months} mois de nourriture, la moisson est dans ${p.wait} mois.`),
+  debt: (p) => `Trésor en dette depuis ${plural(Number(p.days), 'jour', 'jours')}. Au bout d’un an, le palais vous remplace.`,
+  noRoad: (p) => `${plural(Number(p.count), 'bâtiment n’est relié', 'bâtiments ne sont reliés')} à aucune route.`,
+  houseNoRoad: (p) => `${plural(Number(p.count), 'maison est', 'maisons sont')} à plus de 2 cases d’une route.`,
+  noWater: (p) => `${plural(Number(p.count), 'maison n’a pas', 'maisons n’ont pas')} de puits à portée.`,
+  idle: (p) => `${plural(Number(p.count), 'bâtiment est vide', 'bâtiments sont vides')}, faute de bras.`,
+  jobs: (p) => `Il manque ${plural(Number(p.count), 'travailleur', 'travailleurs')}.`,
+  granaryRoom: (p) => `Les greniers seront trop petits : ${n(p.extra!)} grains de la prochaine moisson resteraient dehors.`,
+  fireRisk: (p) => `Risque de feu dans ${plural(Number(p.count), 'bâtiment', 'bâtiments')} : aucune ronde n’y passe.`,
+  noClay: (p) => `${plural(Number(p.count), 'potier attend', 'potiers attendent')} de l’argile.`,
+  bayFull: (p) => `${plural(Number(p.count), 'entrepôt a', 'entrepôts ont')} une réserve pleine : exportez, ou bâtissez-en un autre.`,
+  favor: () => 'Les dieux se détournent de la ville. La prochaine crue en souffrira.',
+};
+
+export const OVERLAY_TEXT = {
+  none: { name: 'Vue normale', low: '', high: '' },
+  water: { name: 'Eau', low: 'à sec', high: 'servie' },
+  food: { name: 'Nourriture', low: 'vide', high: 'garde-manger plein' },
+  fertility: { name: 'Terres et crue', low: 'haute : forte crue nécessaire', high: 'basse : sûre par faible crue' },
+  fire: { name: 'Feu', low: 'danger', high: 'sûr' },
+  health: { name: 'Santé', low: 'malade', high: 'en bonne santé' },
+  religion: { name: 'Prêtres', low: 'jamais vus', high: 'vus récemment' },
+  tax: { name: 'Impôts', low: 'ne paie pas', high: 'paie' },
+  beauty: { name: 'Cadre de vie', low: 'laid', high: 'agréable' },
+} as const;
+
 export const OUTCOME_TEXT: Record<string, { title: string; text: string }> = {
   won: { title: 'Mission accomplie', text: 'Le palais est satisfait de votre travail.' },
   'lost.debt': { title: 'Le palais vous remplace', text: 'La ville est restée endettée une année entière.' },
@@ -130,8 +206,14 @@ export const OUTCOME_TEXT: Record<string, { title: string; text: string }> = {
   'lost.time': { title: 'Trop tard', text: 'Le délai accordé par le palais est écoulé.' },
 };
 
+export const PARTNER_TEXT: Record<PartnerId, { name: string; about: string }> = {
+  gebal: { name: 'Gebal', about: 'Port de la côte. Ses scribes manquent toujours de papyrus.' },
+  abou: { name: 'Abou', about: 'Ville des cataractes. Sa pierre descend le fleuve.' },
+  oasis: { name: 'l’Oasis', about: 'Marché du désert, à dix jours de marche.' },
+};
+
 export const MORALE_TEXT: Record<string, string> = {
-  base: 'Humeur habituelle', water: 'Accès à l’eau', food: 'Assiettes pleines', jobs: 'Bras sans travail', debt: 'Trésor vide',
+  base: 'Humeur habituelle', water: 'Accès à l’eau', food: 'Assiettes pleines', jobs: 'Bras sans travail', debt: 'Trésor vide', taxes: 'Impôts', favor: 'Faveur des dieux', feast: 'Souvenir de la fête', sick: 'Maladie',
 };
 
 export const LEDGER_TEXT: Record<LedgerKey, string> = {
@@ -162,4 +244,23 @@ export const SCENARIO_TEXT: Record<ScenarioId, { name: string; place: string; br
       'La récolte vient une fois par an. Avant elle, il faut des maisons, donc des bras. Après elle, il faut des greniers.',
     ],
   },
+  reeds: {
+    name: 'Argile et papyrus',
+    place: 'Les marais du sud',
+    brief: [
+      'La plaine est étroite, mais les berges donnent de l’argile et des roseaux. Faites-en de la poterie et du papyrus, et vendez-les aux caravanes.',
+      'De belles maisons veulent un temple et de la vaisselle. Le scribe lèvera l’impôt. Gardez un œil sur le feu et les fièvres.',
+    ],
+  },
+  eternity: {
+    name: 'La demeure d’éternité',
+    place: 'La falaise rouge',
+    brief: [
+      'Le roi veut une pyramide au pied de la falaise. La pierre est proche, la bonne terre est rare et la crue capricieuse.',
+      'Le chantier avance surtout pendant la crue, quand les paysans sont libres. Les dieux doivent rester bien disposés.',
+    ],
+  },
+  freeBend: { name: 'La boucle du fleuve', place: 'Bac à sable', brief: ['Une plaine large et sûre. Aucun objectif, aucun délai.'] },
+  freeMarsh: { name: 'Les marais du sud', place: 'Bac à sable', brief: ['Roseaux et argile en abondance. Aucun objectif, aucun délai.'] },
+  freeCliffs: { name: 'La falaise rouge', place: 'Bac à sable', brief: ['De la pierre partout, peu de terre noire. Aucun objectif, aucun délai.'] },
 };

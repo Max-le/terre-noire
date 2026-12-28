@@ -35,6 +35,9 @@ export const Icon = {
   alert: svg(<><path d="M10 3 2.500 16.500h15z" /><path d="M10 8v4M10 14.300v.1" stroke-width="1.900" /></>),
   scroll: svg(<><path d="M5 3.500h9.500v11a2 2 0 0 0 2 2H7a2 2 0 0 1-2-2z" /><path d="M7.800 7h4M7.800 10h4" /></>),
   target: svg(<><circle cx="10" cy="10" r="7" /><circle cx="10" cy="10" r="2.500" /></>),
+  eye: svg(<><path d="M2 10c2.200-3.700 4.900-5.500 8-5.500s5.800 1.800 8 5.500c-2.200 3.700-4.900 5.500-8 5.500S4.200 13.700 2 10z" /><circle cx="10" cy="10" r="2.500" /></>),
+  scales: svg(<><path d="M10 3v14M6 17h8M3.500 5.500h13" /><path d="M3.500 5.500 1.500 11h4zM16.500 5.500l-2 5.500h4z" /></>),
+  sun: svg(<><circle cx="10" cy="11" r="4" /><path d="M10 2.500V5M3.500 5l1.800 1.800M16.500 5l-1.800 1.800M1.500 11H4M16 11h2.500M4 17h12" /></>),
   drop: svg(<path d="M10 2.500c3 3.800 5 6.300 5 9a5 5 0 0 1-10 0c0-2.700 2-5.200 5-9z" />),
 } as const;
 export type IconName = keyof typeof Icon;

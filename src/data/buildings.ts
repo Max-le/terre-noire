@@ -54,13 +54,13 @@ export const BUILDINGS: Record<BuildingType, BuildingDef> = {
   house: { size: 2, cost: 20, upkeep: 0, workers: 0, menu: 'housing', ground: 'dry', needsRoad: false, fire: 4 },
   well: { size: 1, cost: 30, upkeep: 1, workers: 0, menu: 'housing', ground: 'dry', needsRoad: false, fire: 0, radius: 4 },
 
-  farm: { size: 3, cost: 120, upkeep: 2, workers: 10, labor: 'food', menu: 'food', ground: 'plain', needsRoad: true, fire: 0 },
+  farm: { size: 3, cost: 110, upkeep: 2, workers: 12, labor: 'food', menu: 'food', ground: 'plain', needsRoad: true, fire: 0 },
   fishery: {
     size: 2, cost: 150, upkeep: 4, workers: 8, labor: 'food', menu: 'food', ground: 'any', needsRoad: true, fire: 2,
     near: { terrain: 'river', distance: 1 }, makes: { good: 'fish', perMonth: 40 }, beauty: { value: -2, radius: 2 },
   },
   granary: { size: 3, cost: 150, upkeep: 3, workers: 6, labor: 'food', menu: 'food', ground: 'dry', needsRoad: true, fire: 4, capacity: 2400 },
-  market: { size: 2, cost: 90, upkeep: 2, workers: 4, labor: 'food', menu: 'food', ground: 'dry', needsRoad: true, fire: 4, range: 24, capacity: 400 },
+  market: { size: 2, cost: 90, upkeep: 2, workers: 4, labor: 'food', menu: 'food', ground: 'dry', needsRoad: true, fire: 4, range: 24, capacity: 750 },
 
   claypit: {
     size: 2, cost: 80, upkeep: 2, workers: 8, labor: 'crafts', menu: 'crafts', ground: 'any', needsRoad: true, fire: 0,

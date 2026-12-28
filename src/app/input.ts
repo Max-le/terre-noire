@@ -13,6 +13,7 @@ const PAN_KEYS: Record<string, readonly [number, number]> = {
 
 export interface Shortcuts {
   onEscape: () => void;
+  onCouncil: () => void;
   /** Vrai quand une fenêtre a le clavier. */
   blocked: () => boolean;
 }
@@ -97,6 +98,7 @@ export function bindInput(game: Game, shortcuts: Shortcuts): () => void {
     const target = e.target as HTMLElement | null;
     if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
     if (e.key === 'Escape') return shortcuts.onEscape();
+    if (e.code === 'KeyC' && game.world && !e.ctrlKey && !e.metaKey && !e.altKey) return shortcuts.onCouncil();
     if (!game.world || shortcuts.blocked() || e.ctrlKey || e.metaKey || e.altKey) return;
     if (PAN_KEYS[e.code]) {
       held.add(e.code);

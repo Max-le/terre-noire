@@ -1,16 +1,19 @@
 /** Questions que l'interface pose à la simulation. Aucune de ces fonctions ne modifie l'état. */
-import { WALKERS } from '../data/balance';
+import { FAVOR, FIRE, WALKERS } from '../data/balance';
 import { BUILDINGS, type BuildingType } from '../data/buildings';
-import { FOODS } from '../data/goods';
-import { DECAY_DAYS, HOUSE_LEVELS, HOUSE_USE_PER_MONTH, UPGRADE_DAYS, type Need } from '../data/housing';
+import { FOODS, WAREHOUSE_BAY } from '../data/goods';
+import { BEAUTY_FOR_VILLA, DECAY_DAYS, HOUSE_LEVELS, HOUSE_USE_PER_MONTH, UPGRADE_DAYS, type Need } from '../data/housing';
 import { DAYS_PER_MONTH, MONTH_HARVEST } from '../data/time';
+import { TRADE_GOODS } from '../data/trade';
 import { dateOf, dayOfYear, daysBetween } from './calendar';
 import { CELLS, eachCell } from './grid';
 import { RoadSearch } from './path';
 import { harvestOf, projectedGrowth } from './systems/flood';
 import { foodReserve } from './systems/goals';
-import { missingFor, needMet, supportedLevel } from './systems/housing';
-import { stored } from './systems/logistics';
+import { beautyAt, missingFor, needMet, supportedLevel } from './systems/housing';
+import { isOpen, stored } from './systems/logistics';
+import { monthlyOutput } from './systems/production';
+import { warehouseStock } from './systems/trade';
 import type { Building } from './types';
 import type { World } from './world';
 
@@ -45,7 +48,7 @@ export function houseReport(w: World, b: Building): HouseReport {
   const h = b.house!;
   const status = (need: Need): NeedStatus => {
     const met = needMet(w, b, need);
-    return { need, met, reason: met ? metReason(b, need) : diagnose(w, b, need) };
+    return { need, met, reason: met ? metReason(w, b, need) : diagnose(w, b, need) };
   };
   const current: NeedStatus[] = [];
   for (let l = 1; l <= h.level; l++) for (const n of HOUSE_LEVELS[l]!.adds) current.push(status(n));
@@ -68,8 +71,12 @@ const foodMonths = (b: Building): number => {
   return h.pop > 0 ? ((h.grain + h.fish) * 100) / (h.pop * HOUSE_USE_PER_MONTH.food) : 0;
 };
 
-function metReason(b: Building, need: Need): Reason {
+function metReason(w: World, b: Building, need: Need): Reason {
+  const h = b.house!;
   if (need === 'food') return why('food.ok', { months: Math.round(foodMonths(b) * 10) / 10 });
+  if (need === 'religion') return why('religion.ok', { days: daysBetween(h.priest, w.s.tick) });
+  if (need === 'health') return why('health.ok', { days: daysBetween(h.healer, w.s.tick) });
+  if (need === 'beauty') return why('beauty.ok', { now: beautyAt(w, b) });
   return why(`${need}.ok`);
 }
 
@@ -77,8 +84,33 @@ function metReason(b: Building, need: Need): Reason {
 export function diagnose(w: World, b: Building, need: Need): Reason {
   if (need === 'water') return why('water.none', { radius: BUILDINGS.well.radius! });
   if (!w.roadsNear(b).length) return why('road.none', { reach: WALKERS.reach });
-  if (need === 'food') return diagnoseMarket(w, b);
-  return why(`${need}.none`);
+  const h = b.house!;
+  switch (need) {
+    case 'food':
+      return diagnoseMarket(w, b);
+    case 'variety':
+      return why(h.fish > 0 ? 'variety.grain' : 'variety.fish');
+    case 'religion':
+      return diagnoseVisit(w, b, 'temple', 'religion', h.priest);
+    case 'health':
+      return diagnoseVisit(w, b, 'clinic', 'health', h.healer);
+    case 'beauty':
+      return why('beauty.none', { now: beautyAt(w, b), goal: BEAUTY_FOR_VILLA });
+    default:
+      return why(`${need}.${warehouseStock(w, need) > 0 || w.s.buildings.some((c) => c.type === 'market' && c.stock![need] > 0) ? 'market' : 'stock'}`);
+  }
+}
+
+/** Même recherche de cause pour les services rendus par un marcheur. */
+function diagnoseVisit(w: World, b: Building, type: BuildingType, need: Need, last: number): Reason {
+  const all = w.s.buildings.filter((c) => c.type === type);
+  if (!all.length) return why(`${need}.building`);
+  const range = BUILDINGS[type].range!;
+  search.run(w.s.map.road, w.roadsNear(b), range);
+  const close = all.filter((c) => search.nearest(w.roadsBeside(c)) >= 0);
+  if (!close.length) return why(`${need}.far`, { range });
+  if (close.every((c) => !isOpen(c))) return why(`${need}.idle`);
+  return last < 0 ? why(`${need}.waiting`) : why(`${need}.slow`, { days: daysBetween(last, w.s.tick) });
 }
 
 function diagnoseMarket(w: World, b: Building): Reason {
@@ -147,6 +179,77 @@ export function foodOutlook(w: World): FoodOutlook {
     harvest,
     monthsToHarvest: wait / DAYS_PER_MONTH,
   };
+}
+
+export interface FoodMonth {
+  /** Mois de l'année, de 1 à 12. */
+  month: number;
+  /** Réserve attendue à la fin du mois. */
+  reserve: number;
+  /** Grain rentré pendant ce mois. */
+  harvest: number;
+  /** Nourriture qui manquera ce mois-là. */
+  missing: number;
+}
+
+/** Réserves des douze prochains mois si rien ne change. */
+export function foodForecast(w: World): FoodMonth[] {
+  const f = foodOutlook(w);
+  const start = dateOf(w.s.tick).month;
+  let fish = 0;
+  for (const b of w.s.buildings) if (b.type === 'fishery') fish += monthlyOutput(b);
+  let reserve = f.reserve;
+  const months: FoodMonth[] = [];
+  for (let i = 0; i < 12; i++) {
+    const month = ((start - 1 + i) % 12) + 1;
+    const harvest = month === MONTH_HARVEST ? f.harvest : 0;
+    const wanted = reserve + harvest + fish - f.perMonth;
+    reserve = Math.min(Math.max(0, wanted), Math.max(f.capacity, reserve));
+    months.push({ month, reserve: Math.round(reserve), harvest: Math.round(harvest), missing: Math.round(Math.max(0, -wanted)) });
+  }
+  return months;
+}
+
+export interface Issue {
+  key: string;
+  kind: 'bad' | 'warn';
+  params: Record<string, string | number>;
+  /** Endroit à montrer, -1 si aucun. */
+  tile: number;
+}
+
+/** Ce qui demande l'attention du joueur, le plus grave d'abord. */
+export function cityIssues(w: World): Issue[] {
+  const { s } = w;
+  const issues: Issue[] = [];
+  const spot = (b: Building | undefined): number => (b ? b.y * 64 + b.x : -1);
+  const add = (kind: Issue['kind'], key: string, list: Building[], params: Issue['params'] = {}): void => {
+    if (list.length) issues.push({ kind, key, params: { count: list.length, ...params }, tile: spot(list[0]) });
+  };
+  const homes = s.buildings.filter((b) => b.house && b.house.pop > 0);
+  const works = s.buildings.filter((b) => BUILDINGS[b.type].workers > 0);
+  const food = foodOutlook(w);
+  const relying = homes.some((b) => b.house!.level >= 3);
+
+  add('bad', 'burning', s.buildings.filter((b) => b.burning > 0));
+  add('bad', 'sick', homes.filter((b) => b.house!.sick > 0));
+  add('bad', 'hungry', homes.filter((b) => b.house!.level >= 3 && b.house!.grain + b.house!.fish <= 0));
+  if (relying && food.months < food.monthsToHarvest - 0.5) {
+    issues.push({ kind: food.months < 1 ? 'bad' : 'warn', key: 'shortage', params: { months: Math.floor(food.months), wait: Math.ceil(food.monthsToHarvest) }, tile: -1 });
+  }
+  if (s.money < 0) issues.push({ kind: 'bad', key: 'debt', params: { days: s.debtDays }, tile: -1 });
+  add('warn', 'noRoad', s.buildings.filter((b) => BUILDINGS[b.type].needsRoad && !w.roadsBeside(b).length));
+  add('warn', 'houseNoRoad', homes.filter((b) => !w.roadsNear(b).length));
+  add('warn', 'noWater', homes.filter((b) => !w.hasWater(b)));
+  add('warn', 'idle', works.filter((b) => b.active && b.workers === 0 && w.roadsBeside(b).length > 0));
+  if (s.stats.jobs > s.stats.employed) issues.push({ kind: 'warn', key: 'jobs', params: { count: s.stats.jobs - s.stats.employed }, tile: -1 });
+  const spare = food.capacity - food.reserve + food.perMonth * food.monthsToHarvest;
+  if (food.harvest > 0 && food.monthsToHarvest <= 5 && food.harvest > spare) issues.push({ kind: 'warn', key: 'granaryRoom', params: { extra: Math.round(food.harvest - spare) }, tile: -1 });
+  add('warn', 'fireRisk', s.buildings.filter((b) => b.fire > FIRE.danger));
+  add('warn', 'noClay', s.buildings.filter((b) => b.type === 'potter' && b.workers > 0 && b.stock!.clay < 2));
+  add('warn', 'bayFull', s.buildings.filter((b) => b.type === 'warehouse' && TRADE_GOODS.some((g) => b.stock![g] >= WAREHOUSE_BAY)));
+  if (w.def.unlocked.includes('temple') && s.favor < 35 && s.stats.population >= FAVOR.noticed) issues.push({ kind: 'warn', key: 'favor', params: {}, tile: -1 });
+  return issues.sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'bad' ? -1 : 1));
 }
 
 /** Durée de la dernière tournée en cours, en jours, et maisons à portée. */

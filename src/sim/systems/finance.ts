@@ -1,5 +1,7 @@
-import { MONEY } from '../../data/balance';
+import { MONEY, TAX } from '../../data/balance';
 import { BUILDINGS } from '../../data/buildings';
+import { HOUSE_LEVELS } from '../../data/housing';
+import { TICKS_PER_DAY } from '../../data/time';
 import { DAYS_PER_YEAR } from '../calendar';
 import type { World } from '../world';
 import { emptyLedger } from '../world';
@@ -14,8 +16,30 @@ export function monthlyUpkeep(w: World): number {
   return Math.round(sum);
 }
 
+/** Impôt du mois : seules paient les maisons qu'un scribe a vues récemment. */
+export function monthlyTaxes(w: World): { due: number; houses: number; missed: number } {
+  let due = 0;
+  let houses = 0;
+  let missed = 0;
+  for (const b of w.s.buildings) {
+    const h = b.house;
+    if (!h || h.pop <= 0) continue;
+    const { tax, capacity } = HOUSE_LEVELS[h.level]!;
+    if (!tax) continue;
+    if (h.scribe < 0 || w.s.tick - h.scribe > TAX.validDays * TICKS_PER_DAY) {
+      missed++;
+      continue;
+    }
+    houses++;
+    due += (tax * h.pop * w.s.taxRate) / (capacity * TAX.normal);
+  }
+  return { due: Math.round(due), houses, missed };
+}
+
 export function financeMonth(w: World): void {
   w.pay('grant', monthlyGrant(w));
+  const { due } = monthlyTaxes(w);
+  if (due > 0) w.pay('taxes', due);
   w.pay('upkeep', -monthlyUpkeep(w));
 }
 

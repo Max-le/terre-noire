@@ -4,6 +4,7 @@ import {
 import { DAYS_PER_MONTH, TICKS_PER_DAY } from '../../data/time';
 import type { Building } from '../types';
 import type { World } from '../world';
+import { illnessDay } from './hazards';
 import { leaveCity } from './population';
 
 /** Un besoin de maison est-il satisfait en ce moment ? */
@@ -31,9 +32,11 @@ export function needMet(w: World, b: Building, need: Need): boolean {
 
 const recent = (w: World, tick: number, days: number): boolean => tick >= 0 && w.s.tick - tick <= days * TICKS_PER_DAY;
 
-/** Cadre de vie d'une maison. */
-export function beautyAt(_w: World, _b: Building): number {
-  return 0;
+/** Cadre de vie d'une maison : la meilleure de ses quatre cases. */
+export function beautyAt(w: World, b: Pick<Building, 'x' | 'y'>): number {
+  const map = w.beautyMap();
+  const t = b.y * 64 + b.x;
+  return Math.max(map[t]!, map[t + 1]!, map[t + 64]!, map[t + 65]!);
 }
 
 /** Premier besoin non satisfait pour vivre au niveau `level`, ou null. */
@@ -57,7 +60,9 @@ export function houseDay(w: World, b: Building): void {
     if (h.level > 0 && h.incoming <= 0) h.level = 0;
     return;
   }
+  if (b.burning) return;
   consume(b);
+  illnessDay(w, b);
 
   const target = supportedLevel(w, b);
   if (target > h.level) {

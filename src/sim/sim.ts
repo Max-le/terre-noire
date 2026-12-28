@@ -1,13 +1,18 @@
 import { TICKS_PER_DAY } from '../data/time';
 import { dateOf } from './calendar';
+import { favorDay } from './systems/favor';
 import { debtDay, financeMonth, financeYear } from './systems/finance';
 import { farmsDay, floodDay } from './systems/flood';
 import { goalsDay } from './systems/goals';
+import { fireDay } from './systems/hazards';
 import { houseDay } from './systems/housing';
-import { sendBuyer, sendPorters } from './systems/logistics';
+import { sendBuyer, sendPorters, warehouseDay } from './systems/logistics';
+import { siteDay } from './systems/monument';
 import { giftDay } from './systems/palace';
 import { laborDay, migrationDay, moraleDay } from './systems/population';
+import { makerDay } from './systems/production';
 import { serviceDay } from './systems/services';
+import { tradeMonth } from './systems/trade';
 import { walkersTick } from './systems/walkers';
 import type { Building } from './types';
 import type { World } from './world';
@@ -32,11 +37,13 @@ function newDay(w: World): void {
   if (day === 1) {
     if (month === 1) financeYear(w);
     financeMonth(w);
+    tradeMonth(w);
   }
   floodDay(w);
   laborDay(w);
   farmsDay(w);
   giftDay(w);
+  favorDay(w);
   moraleDay(w);
   migrationDay(w);
   debtDay(w);
@@ -44,6 +51,10 @@ function newDay(w: World): void {
 }
 
 function buildingDay(w: World, b: Building): void {
+  // Le feu peut avoir détruit un bâtiment plus tôt dans ce tick.
+  if (w.get(b.id) !== b) return;
+  fireDay(w, b);
+  if (b.burning || w.get(b.id) !== b) return;
   switch (b.type) {
     case 'house':
       return houseDay(w, b);
@@ -52,6 +63,16 @@ function buildingDay(w: World, b: Building): void {
     case 'market':
       sendBuyer(w, b);
       return serviceDay(w, b);
+    case 'fishery':
+    case 'claypit':
+    case 'potter':
+    case 'papermaker':
+    case 'quarry':
+      return makerDay(w, b);
+    case 'warehouse':
+      return warehouseDay(w, b);
+    case 'pyramid':
+      return siteDay(w, b);
     case 'temple':
     case 'clinic':
     case 'taxoffice':

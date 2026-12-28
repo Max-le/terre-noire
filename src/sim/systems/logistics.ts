@@ -1,8 +1,11 @@
 import { WALKERS } from '../../data/balance';
 import { BUILDINGS } from '../../data/buildings';
-import { LOAD, MARKET_GOODS, type Good } from '../../data/goods';
+import { LOAD, MARKET_GOODS, MARKET_STOCK, WAREHOUSE_BAY, type Good } from '../../data/goods';
+import { TRADE_GOODS } from '../../data/trade';
 import type { Building, Walker } from '../types';
 import type { World } from '../world';
+import { siteRoom } from './monument';
+import { INPUT_LIMIT } from './production';
 
 /** Total stocké dans un bâtiment. */
 export function stored(b: Building): number {
@@ -11,10 +14,10 @@ export function stored(b: Building): number {
 }
 
 /** Quantité déjà en route vers ce bâtiment. */
-function inbound(w: World, id: number, good?: Good): number {
+export function inbound(w: World, id: number, good?: Good): number {
   let sum = 0;
   for (const a of w.s.walkers) {
-    if (a.target === id && a.phase === 'out' && a.amount > 0 && a.id > 0 && (!good || a.good === good)) sum += a.amount;
+    if (a.target === id && a.kind === 'porter' && a.phase === 'out' && a.id > 0 && (!good || a.good === good)) sum += a.amount;
   }
   return sum;
 }
@@ -22,34 +25,55 @@ function inbound(w: World, id: number, good?: Good): number {
 /** Un bâtiment travaille s'il a au moins une personne à son poste. */
 export const isOpen = (b: Building): boolean => b.active && b.workers > 0 && !b.burning;
 
+const isFood = (good: Good): boolean => good === 'grain' || good === 'fish';
+const isStored = (good: Good): boolean => (TRADE_GOODS as readonly Good[]).includes(good);
+
+/** Place libre dans la réserve de ce bien d'un entrepôt, livraisons en route déduites. */
+export const bayRoom = (w: World, b: Building, good: Good): number =>
+  isStored(good) ? WAREHOUSE_BAY - b.stock![good] - inbound(w, b.id, good) : 0;
+
 /** Place libre pour ce bien, livraisons en route déduites. */
 export function roomFor(w: World, b: Building, good: Good): number {
+  if (b.site) return good === 'stone' ? siteRoom(w, b) : 0;
   if (!isOpen(b)) return 0;
-  const def = BUILDINGS[b.type];
-  if (b.type === 'granary') {
-    return good === 'grain' || good === 'fish' ? def.capacity! - stored(b) - inbound(w, b.id) : 0;
+  switch (b.type) {
+    case 'granary':
+      return isFood(good) ? BUILDINGS.granary.capacity! - stored(b) - inbound(w, b.id) : 0;
+    case 'warehouse':
+      return bayRoom(w, b, good);
+    case 'potter':
+      return good === 'clay' ? INPUT_LIMIT - b.stock!.clay - inbound(w, b.id, 'clay') : 0;
+    default:
+      return 0;
   }
-  return 0;
 }
 
-/** Envoie des porteurs livrer ce que le bâtiment a produit. */
-export function sendPorters(w: World, b: Building, good: Good): void {
+/** Les chantiers et les ateliers passent avant les réserves. */
+const rank = (b: Building): number => (b.type === 'warehouse' || b.type === 'granary' ? 1 : 0);
+
+/** Envoie un porteur livrer un bien. `usersOnly` : ne pas viser les réserves. */
+export function sendPorters(w: World, b: Building, good: Good, usersOnly = false): void {
   const have = b.stock![good];
   if (have <= 0 || w.crew(b.id, 'porter') >= WALKERS.porters) return;
   const starts = w.roadsBeside(b);
   if (!starts.length) return;
-  w.search.run(w.s.map.road, starts);
+  let searched = false;
   let best: Building | undefined;
   let bestTile = -1;
-  let bestDist = Infinity;
+  let bestScore = Infinity;
   for (const c of w.s.buildings) {
-    if (c === b || c.type !== 'granary') continue;
-    if (roomFor(w, c, good) <= 0) continue;
+    if (c === b || (usersOnly && rank(c) > 0) || roomFor(w, c, good) <= 0) continue;
+    if (!searched) {
+      w.search.run(w.s.map.road, starts);
+      searched = true;
+    }
     const t = w.search.nearest(w.roadsBeside(c));
-    if (t >= 0 && w.search.dist[t]! < bestDist) {
+    if (t < 0) continue;
+    const score = rank(c) * 10_000 + w.search.dist[t]!;
+    if (score < bestScore) {
       best = c;
       bestTile = t;
-      bestDist = w.search.dist[t]!;
+      bestScore = score;
     }
   }
   if (!best) return;
@@ -58,14 +82,21 @@ export function sendPorters(w: World, b: Building, good: Good): void {
   w.spawn('porter', w.search.pathTo(bestTile), b.id, best.id, { good, amount });
 }
 
+/** L'entrepôt ravitaille les ateliers et le chantier. */
+export function warehouseDay(w: World, b: Building): void {
+  if (!isOpen(b)) return;
+  sendPorters(w, b, 'stone', true);
+  sendPorters(w, b, 'clay', true);
+}
+
 /** Le marché envoie un acheteur chercher le bien qui lui manque le plus. */
 export function sendBuyer(w: World, b: Building): void {
   if (!isOpen(b) || w.crew(b.id, 'buyer') > 0) return;
   const starts = w.roadsBeside(b);
   if (!starts.length) return;
-  const share = BUILDINGS.market.capacity!;
   let searched = false;
-  const wanted = MARKET_GOODS.filter((g) => b.stock![g] <= share / 2).sort((p, q) => b.stock![p] - b.stock![q]);
+  const fill = (g: (typeof MARKET_GOODS)[number]): number => b.stock![g] / MARKET_STOCK[g];
+  const wanted = MARKET_GOODS.filter((g) => fill(g) <= 0.5).sort((p, q) => fill(p) - fill(q));
   for (const good of wanted) {
     if (!searched) {
       w.search.run(w.s.map.road, starts);
@@ -101,13 +132,12 @@ export function carrierArrives(w: World, a: Walker): void {
   const target = w.get(a.target);
   if (target?.stock && a.good) {
     if (a.kind === 'porter') {
-      const def = BUILDINGS[target.type];
-      const room = Math.max(0, (def.capacity ?? 0) - stored(target));
-      const given = Math.min(room, a.amount);
+      // La place calculée déduit déjà cette livraison : on la rajoute.
+      const given = Math.max(0, Math.min(roomFor(w, target, a.good) + a.amount, a.amount));
       target.stock[a.good] += given;
       a.amount -= given;
     } else {
-      const want = BUILDINGS.market.capacity! - (home?.stock?.[a.good] ?? 0);
+      const want = MARKET_STOCK[a.good as (typeof MARKET_GOODS)[number]] - (home?.stock?.[a.good] ?? 0);
       const taken = Math.max(0, Math.min(want, LOAD[a.good], target.stock[a.good]));
       target.stock[a.good] -= taken;
       a.amount = taken;

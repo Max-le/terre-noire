@@ -6,6 +6,7 @@ import {
 import { dateOf } from '../calendar';
 import { CELLS, eachCell } from '../grid';
 import { hash01 } from '../rng';
+import { roomFor } from './logistics';
 import type { Building } from '../types';
 import type { World } from '../world';
 
@@ -27,7 +28,7 @@ export function floodDay(w: World): void {
   const { year, month, day } = dateOf(w.s.tick);
 
   if (month === MONTH_FORECAST && day === 1) {
-    flood.height = floodHeight(w, year + 1, 50);
+    flood.height = floodHeight(w, year + 1, w.s.favor);
     const offset = Math.floor(hash01(w.s.seed, year, 7) * 3) - 1;
     flood.forecastMin = flood.height + offset - 1;
     flood.forecastMax = flood.height + offset + 1;
@@ -144,6 +145,9 @@ export function farmsDay(w: World): void {
       w.s.stats.lastHarvest = total;
       w.log(total > 0 ? 'good' : 'warn', 'harvest.done', { total, farms });
       w.emit('harvest');
+      let room = 0;
+      for (const b of w.s.buildings) room += Math.max(0, roomFor(w, b, 'grain'));
+      if (room < total) w.log('warn', 'harvest.noRoom', { room, extra: total - room });
     }
   }
   // Le grain resté aux champs est perdu quand l'eau monte.

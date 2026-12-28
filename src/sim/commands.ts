@@ -2,9 +2,13 @@ import { MONEY } from '../data/balance';
 import { BUILDINGS, LABOR_GROUPS, type BuildingType, type LaborGroup } from '../data/buildings';
 import { TICKS_PER_DAY } from '../data/time';
 import { CELLS, eachCell, inMap, xOf, yOf } from './grid';
+import { TAX } from '../data/balance';
+import { PARTNERS, TRADE_GOODS, type PartnerId, type TradeGood } from '../data/trade';
+import { feastRefusal, holdFeast } from './systems/favor';
 import { leaveCity } from './systems/population';
+import { openRoute, routeRefusal } from './systems/trade';
 import { dealWithPalace, palaceRefusal, type PalaceDeal } from './systems/palace';
-import { DESERT, PLAIN, REEDS, RIVER, ROAD, ROCK, ROYAL_ROAD, type Building, type Terrain } from './types';
+import { DESERT, PLAIN, REEDS, RIVER, ROAD, ROCK, ROYAL_ROAD, type Building, type Terrain, type TradeRule } from './types';
 import type { World } from './world';
 
 /** Tout ce que le joueur peut faire. L'interface n'agit sur la ville que par ces ordres. */
@@ -14,11 +18,15 @@ export type Command =
   | { type: 'demolish'; tiles: number[] }
   | { type: 'toggle'; id: number }
   | { type: 'laborOrder'; order: LaborGroup[] }
-  | { type: 'palace'; deal: PalaceDeal };
+  | { type: 'palace'; deal: PalaceDeal }
+  | { type: 'tax'; rate: number }
+  | { type: 'feast' }
+  | { type: 'route'; partner: PartnerId }
+  | { type: 'trade'; good: TradeGood; rule: TradeRule };
 
 export type Refusal =
   | 'outside' | 'occupied' | 'locked' | 'money' | 'needDry' | 'needPlain' | 'needRiver' | 'needRock' | 'needReeds'
-  | 'nearPlain' | 'royalRoad' | 'nothing' | 'granary' | 'noGrain' | 'busy' | 'invalid';
+  | 'nearPlain' | 'royalRoad' | 'nothing' | 'granary' | 'noGrain' | 'busy' | 'wait' | 'open' | 'invalid';
 
 export type Result = { ok: true; cost: number } | { ok: false; reason: Refusal };
 
@@ -49,6 +57,30 @@ export function apply(w: World, c: Command): Result {
       const refusal = palaceRefusal(w, c.deal);
       if (refusal) return no(refusal);
       return dealWithPalace(w, c.deal) ? { ok: true, cost: 0 } : no('granary');
+    }
+    case 'tax':
+      if (!Number.isInteger(c.rate) || c.rate < TAX.min || c.rate > TAX.max) return no('invalid');
+      w.s.taxRate = c.rate;
+      return { ok: true, cost: 0 };
+    case 'feast': {
+      const refusal = feastRefusal(w);
+      if (refusal) return no(refusal);
+      holdFeast(w);
+      return { ok: true, cost: 0 };
+    }
+    case 'route': {
+      if (!Object.hasOwn(PARTNERS, c.partner)) return no('invalid');
+      const refusal = routeRefusal(w, c.partner);
+      if (refusal) return no(refusal);
+      openRoute(w, c.partner);
+      return { ok: true, cost: PARTNERS[c.partner].cost };
+    }
+    case 'trade': {
+      const { mode, limit } = c.rule;
+      if (!TRADE_GOODS.includes(c.good) || !['none', 'import', 'export'].includes(mode)) return no('invalid');
+      if (!Number.isInteger(limit) || limit < 0 || limit > 2000) return no('invalid');
+      w.s.trade.policy[c.good] = { mode, limit };
+      return { ok: true, cost: 0 };
     }
   }
 }
@@ -103,6 +135,8 @@ export function buildRefusal(w: World, type: BuildingType, x: number, y: number)
     });
     if (!found) return NEAR_REFUSAL[terrain];
   }
+  // Une seule pyramide par ville.
+  if (type === 'pyramid' && w.s.buildings.some((b) => b.type === 'pyramid')) return 'occupied';
   return canSpend(w, def.cost) ? null : 'money';
 }
 

@@ -3,12 +3,13 @@ import { landPath } from '../path';
 import type { Building, Deal, Walker } from '../types';
 import type { World } from '../world';
 import { isOpen, roomFor } from './logistics';
+import { tradeAt } from './trade';
 
 /** Le palais échange du grain contre de l'argent, dans les deux sens. Une seule caravane à la fois. */
 export type PalaceDeal = Extract<Deal, 'palaceSells' | 'palaceBuys'>;
 export type PalaceRefusal = 'granary' | 'busy' | 'money' | 'noGrain';
 
-const caravanOut = (w: World): boolean => w.s.walkers.some((a) => a.kind === 'merchant' && a.home === 0 && a.id > 0);
+const caravanOut = (w: World): boolean => w.s.walkers.some((a) => a.kind === 'merchant' && a.deal !== 'trade' && a.id > 0);
 
 /** Grenier ouvert où le plus de grain peut entrer, ou sortir. */
 function granaryFor(w: World, deal: Deal): Building | undefined {
@@ -62,7 +63,8 @@ export function caravanArrives(w: World, a: Walker): void {
   if (a.phase === 'back') return w.dismiss(a);
   const target = w.get(a.target);
   if (target?.stock) {
-    if (a.deal === 'palaceBuys') {
+    if (a.deal === 'trade') tradeAt(w, a, target);
+    else if (a.deal === 'palaceBuys') {
       const taken = Math.min(PALACE.amount, target.stock.grain);
       target.stock.grain -= taken;
       a.amount = taken;

@@ -35,6 +35,12 @@ export function goalProgress(w: World, goal: Goal): GoalProgress {
     case 'money':
       now = w.s.money;
       break;
+    case 'favor':
+      now = Math.floor(w.s.favor);
+      break;
+    case 'pyramid':
+      now = Math.max(0, ...w.s.buildings.map((b) => b.site?.stage ?? 0));
+      break;
   }
   return { goal, now, target: goal.value, done: now >= goal.value };
 }

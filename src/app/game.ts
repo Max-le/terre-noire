@@ -1,4 +1,4 @@
-import { FARM_YIELD, MONEY } from '../data/balance';
+import { FARM_YIELD, MONEY, WALKERS } from '../data/balance';
 import { BUILDINGS, type BuildingType } from '../data/buildings';
 import type { ScenarioId } from '../data/scenarios';
 import { SPEEDS, TICK_MS } from '../data/time';
@@ -380,8 +380,11 @@ export class Game {
       warn = true;
     }
     if (type === 'house') {
-      const dry = !w.hasWater({ type, x, y });
-      lines.push(dry ? 'Pas de puits à portée' : 'Eau à portée');
+      if (!roadWithin(w, x, y, def.size, WALKERS.reach)) {
+        lines.push(`À plus de ${WALKERS.reach} cases d’une route : aucun marchand ne passera.`);
+        warn = true;
+      }
+      lines.push(w.hasWater({ type, x, y }) ? 'Eau à portée' : 'Pas de puits à portée');
     }
     if (type === 'farm') {
       let low = 99;
@@ -456,6 +459,14 @@ function line(a: number, b: number): number[] {
     tiles.push(at(x, y));
   }
   return tiles;
+}
+
+function roadWithin(w: World, x: number, y: number, size: number, d: number): boolean {
+  let found = false;
+  eachCell(x - d, y - d, size + 2 * d, (t) => {
+    if (w.s.map.road[t]) found = true;
+  });
+  return found;
 }
 
 function touchesRoad(w: World, x: number, y: number, size: number): boolean {

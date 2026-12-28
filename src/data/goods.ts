@@ -8,6 +8,12 @@ export type Food = (typeof FOODS)[number];
 export const MARKET_GOODS = ['grain', 'fish', 'pottery', 'papyrus'] as const satisfies readonly Good[];
 export type MarketGood = (typeof MARKET_GOODS)[number];
 
+/** Ce qu'un marché garde de chaque bien. */
+export const MARKET_STOCK: Record<MarketGood, number> = { grain: 400, fish: 200, pottery: 100, papyrus: 50 };
+
+/** Chaque bien a sa propre réserve dans un entrepôt : aucun ne prend la place d'un autre. */
+export const WAREHOUSE_BAY = 200;
+
 /** Quantité portée en un voyage. */
 export const LOAD: Record<Good, number> = {
   grain: 200,

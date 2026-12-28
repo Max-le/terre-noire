@@ -4,7 +4,8 @@ import type { Game } from '../app/game';
 import { CELLS, SIZE } from '../sim/grid';
 import { goalProgress } from '../sim/systems/goals';
 import { PLAIN, REEDS, RIVER, ROCK } from '../sim/types';
-import { HOUSE_NAMES, n, plural } from '../text/fr';
+import { OVERLAYS, type OverlayId } from '../render/overlays';
+import { HOUSE_NAMES, OVERLAY_TEXT, n, plural } from '../text/fr';
 import { dateOf } from '../sim/calendar';
 import { Icon } from './icons';
 import { useWorld } from './hooks';
@@ -19,6 +20,10 @@ export function goalText(g: Goal): string {
       return `${n(g.value)} de nourriture en réserve`;
     case 'money':
       return `${n(g.value)} debens au trésor`;
+    case 'favor':
+      return `Faveur des dieux à ${n(g.value)}`;
+    case 'pyramid':
+      return `Pyramide : ${plural(g.value, 'étage', 'étages')}`;
   }
 }
 
@@ -50,6 +55,26 @@ export function Goals() {
 }
 
 const MAP_COLORS = { sand: [222, 192, 138], plain: [122, 105, 70], river: [47, 127, 142], rock: [140, 116, 92], reeds: [112, 134, 62], road: [250, 238, 208], royal: [255, 250, 232] } as const;
+
+/** Choix du calque et sa légende. */
+export function OverlayPicker() {
+  const { game, w } = useWorld();
+  const now = game.view.currentOverlay;
+  const known = (id: OverlayId): boolean =>
+    id === 'none' || id === 'water' || id === 'food' || id === 'fertility' ||
+    ((id === 'fire' || id === 'health') && w.def.hazards) || (id === 'religion' && w.def.unlocked.includes('temple')) ||
+    (id === 'tax' && w.def.unlocked.includes('taxoffice')) || (id === 'beauty' && w.def.unlocked.includes('garden'));
+  const text = OVERLAY_TEXT[now];
+  return (
+    <section class={`overlay sheet ${now !== 'none' ? 'on' : ''}`}>
+      <label for="overlay"><Icon.eye />Calque</label>
+      <select id="overlay" data-testid="overlay" value={now} onChange={(e) => { game.view.setOverlay(e.currentTarget.value as OverlayId); game.notify(); }}>
+        {OVERLAYS.filter(known).map((id) => <option key={id} value={id}>{OVERLAY_TEXT[id].name}</option>)}
+      </select>
+      {now !== 'none' && <p class="ramp"><span>{text.low}</span><i aria-hidden="true" /><span>{text.high}</span></p>}
+    </section>
+  );
+}
 
 /** Carte réduite, orientée comme la vue. Un clic y déplace la caméra. */
 export function MiniMap() {

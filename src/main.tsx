@@ -12,6 +12,7 @@ async function boot(): Promise<void> {
   new ResizeObserver(() => view.resize(Math.max(1, host.clientWidth), Math.max(1, host.clientHeight))).observe(host);
   bindInput(game, {
     onEscape: () => window.dispatchEvent(new Event('terre-noire:escape')),
+    onCouncil: () => window.dispatchEvent(new Event('terre-noire:council')),
     blocked: () => game.held,
   });
   render(<App game={game} />, document.getElementById('ui')!);

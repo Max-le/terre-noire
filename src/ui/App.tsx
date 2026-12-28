@@ -1,12 +1,13 @@
 import { useContext, useEffect, useRef, useState } from 'preact/hooks';
 import type { Game } from '../app/game';
-import type { ScenarioId } from '../data/scenarios';
+import { MISSIONS, SANDBOXES, type ScenarioId } from '../data/scenarios';
 import { MAPS } from '../data/maps';
 import { OUTCOME_TEXT, SCENARIO_TEXT, SUBTITLE, TITLE } from '../text/fr';
+import { Advisors, type AdviceId } from './Advisors';
 import { BuildMenu } from './BuildMenu';
 import { InfoPanel } from './InfoPanel';
 import { Messages } from './Messages';
-import { Goals, MiniMap } from './SidePanel';
+import { Goals, MiniMap, OverlayPicker } from './SidePanel';
 import { TopBar } from './TopBar';
 import { GameContext, useGame } from './hooks';
 
@@ -21,27 +22,38 @@ export function App({ game }: { game: Game }) {
 function Screen() {
   const game = useGame();
   const [menu, setMenu] = useState(false);
+  const [advice, setAdvice] = useState<AdviceId | null>(null);
   useEffect(() => {
     const onEscape = (): void => {
-      if (game.tool) game.setTool(null);
+      if (advice) setAdvice(null);
+      else if (game.tool) game.setTool(null);
       else if (game.selection) game.select(null);
+      else if (game.view.currentOverlay !== 'none') game.view.setOverlay('none');
       else setMenu((v) => !v);
+      game.notify();
     };
+    const onCouncil = (): void => setAdvice((v) => (v ? null : 'city'));
     window.addEventListener('terre-noire:escape', onEscape);
-    return () => window.removeEventListener('terre-noire:escape', onEscape);
-  }, [game]);
-  game.held = menu;
+    window.addEventListener('terre-noire:council', onCouncil);
+    return () => {
+      window.removeEventListener('terre-noire:escape', onEscape);
+      window.removeEventListener('terre-noire:council', onCouncil);
+    };
+  }, [game, advice]);
+  // Le temps s'arrête pendant la lecture d'une fenêtre.
+  game.held = menu || advice !== null;
   if (!game.world) return <Title />;
   return (
     <>
-      <TopBar onMenu={() => setMenu(true)} />
+      <TopBar onMenu={() => setMenu(true)} onAdvice={setAdvice} />
       <aside class="left"><BuildMenu /></aside>
       <aside class="right">
         {game.selection ? <InfoPanel /> : <Goals />}
-        <MiniMap />
+        <div class="bottom"><OverlayPicker /><MiniMap /></div>
       </aside>
       <Messages />
       <TipBubble />
+      {advice && <Advisors open={advice} onOpen={setAdvice} onClose={() => setAdvice(null)} />}
       {menu && <GameMenu onClose={() => setMenu(false)} />}
       {game.world.s.outcome !== 'playing' && <Ending />}
     </>
@@ -61,7 +73,9 @@ function Title() {
     <main class="title">
       <h1>{TITLE}</h1>
       <p>{SUBTITLE}</p>
-      <button type="button" class="primary" data-testid="start-furrow" onClick={() => begin(game, 'furrow')}>{SCENARIO_TEXT.furrow.name}</button>
+      {[...MISSIONS, ...SANDBOXES].map((id) => (
+        <button key={id} type="button" class="primary" data-testid={`start-${id}`} onClick={() => begin(game, id)}>{SCENARIO_TEXT[id].name}</button>
+      ))}
     </main>
   );
 }

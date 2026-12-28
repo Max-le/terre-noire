@@ -2,9 +2,11 @@
 
 Chaque jalon se termine de la même façon : tests, partie jouée dans le navigateur, corrections, commit.
 
-- [ ] **J1. Boucle minimale jouable.** Carte, crue, routes, maisons, puits, fermes, greniers,
-      marchés, marcheurs, nourriture, évolution des maisons, interface de base. Partie d'au moins
-      10 minutes. On ne passe pas à la suite tant que la boucle n'est pas intéressante.
+- [x] **J1. Boucle minimale jouable.** Carte, crue, routes, maisons, puits, fermes, greniers,
+      marchés, marcheurs, nourriture, évolution des maisons, interface de base. Joué environ
+      10 minutes dans le navigateur, en trois parties. Corrigé grâce à ces parties : démarrage trop
+      lent (don de grain, arrivées rapides), rien à décider après la moisson (vente de grain au
+      palais), objectifs trop faciles, pas d'avertissement quand la moisson dépasse les greniers.
 - [ ] **J2. Économie et services.** Argile, poterie, carrière, entrepôt, temple, impôts, garde du
       feu, dispensaire, commerce, feu, maladie, faveur divine, conseillers, calques.
 - [ ] **J3. Monument et modes.** Pyramide par étapes, trois missions, tutoriel, bac à sable.

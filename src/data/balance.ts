@@ -1,8 +1,8 @@
 /** Part de la population qui travaille, en centièmes. */
-export const WORKER_SHARE = 40;
+export const WORKER_SHARE = 35;
 
 /** Une ferme pleine, sur une terre à 100 %, donne cette récolte. */
-export const FARM_YIELD = 1100;
+export const FARM_YIELD = 1000;
 
 export const FLOOD = {
   /** Niveau du fleuve hors crue, en dixièmes de coudée. */
@@ -56,6 +56,62 @@ export const PALACE = {
   amount: 400,
   sellsAt: 200,
   buysAt: 80,
+} as const;
+
+export const TAX = {
+  /** Taux possibles, en pour cent. Le taux normal ne change pas le moral. */
+  min: 0,
+  max: 20,
+  normal: 10,
+  /** Points de moral perdus ou gagnés par point d'écart au taux normal. */
+  moralePerPoint: 1.4,
+  /** Un scribe doit être passé depuis moins de jours que cela. */
+  validDays: 90,
+} as const;
+
+export const FIRE = {
+  /** Risque au-delà duquel un feu peut prendre. */
+  danger: 45,
+  /** Chaque jour, (risque - danger) chances sur `odds`. */
+  odds: 9000,
+  /** Durée d'un feu avant la ruine, en jours. */
+  days: 34,
+  /** Chances sur 1 000, par jour, de gagner un voisin. */
+  spread: 8,
+  /** Chances sur 1 000, par jour, que les voisins l'éteignent à coups de seaux. */
+  buckets: 28,
+} as const;
+
+export const ILLNESS = {
+  /** Variation du risque par jour, selon l'état de la maison. */
+  base: 0.12,
+  noWater: 0.4,
+  hungry: 0.3,
+  healed: 0.9,
+  danger: 50,
+  odds: 5000,
+  /** Durée d'une maladie, en jours, et décès possibles sur 1 000 par jour. */
+  days: 40,
+  deaths: 45,
+  contagion: 18,
+} as const;
+
+export const FAVOR = {
+  start: 50,
+  /** Faveur visée quand personne ne voit de prêtre, et quand tout le monde en voit. */
+  neglected: 20,
+  devoted: 85,
+  /** Points par jour. Elle se gagne plus vite qu'elle ne se perd. */
+  rise: 0.25,
+  fall: 0.12,
+  /** Les dieux ne regardent pas un hameau. */
+  noticed: 60,
+  angry: 30,
+  feastBase: 60,
+  feastPerPerson: 0.4,
+  feastGain: 20,
+  feastJoyDays: 90,
+  feastWaitDays: 240,
 } as const;
 
 /** Taille des équipes et délais des marcheurs. */

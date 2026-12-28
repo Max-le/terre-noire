@@ -2,14 +2,18 @@ import { Application, Container, Sprite } from 'pixi.js';
 import { BUILDINGS, type BuildingType } from '../data/buildings';
 import { CELLS, SIZE, at, eachCell, inMap, xOf, yOf } from '../sim/grid';
 import { ROYAL_ROAD, type Building, type Walker } from '../sim/types';
+import { missingFor } from '../sim/systems/housing';
+import { OUTPUT_LIMIT } from '../sim/systems/production';
 import { paceOf } from '../sim/systems/walkers';
 import type { World } from '../sim/world';
 import type { Atlas, Stamp } from './atlas';
 import { WALK_FRAMES } from './art/people';
+import { FLAME_FRAMES } from './art/works';
 import type { SignName } from './art/signs';
 import { Camera } from './camera';
 import { HAZE, bakeGround, destroyGround, makeNoise } from './ground';
-import { PeopleSheet, buildAtlas, buildingKey, previewKey, sceneryKey } from './sprites';
+import { PeopleSheet, buildAtlas, buildingKey, menuKey, previewKey, sceneryKey } from './sprites';
+import { overlayCells, overlayScore, rampColor, type OverlayId } from './overlays';
 import { WaterLayer } from './water';
 
 export interface CellMark {
@@ -32,6 +36,13 @@ export interface ViewOptions {
   resolution?: number;
 }
 
+interface Puff {
+  sprite: Sprite;
+  age: number;
+  life: number;
+  drift: number;
+}
+
 interface Spark {
   sprite: Sprite;
   vx: number;
@@ -50,6 +61,7 @@ export class WorldView {
 
   private readonly root = new Container({ isRenderGroup: true, label: 'monde' });
   private readonly roads = new Container({ label: 'routes' });
+  private readonly tints = new Container({ label: 'calque' });
   private readonly marks = new Container({ label: 'cases' });
   private readonly things = new Container({ label: 'objets', sortableChildren: true });
   private readonly signs = new Container({ label: 'pastilles' });
@@ -64,6 +76,11 @@ export class WorldView {
   private readonly roadSprites = new Map<number, Sprite>();
   private readonly scenery = new Map<number, Sprite>();
   private readonly buildings = new Map<number, { sprite: Sprite; key: string; sign: Sprite | null; signKey: string }>();
+  private readonly flames = new Map<number, Sprite[]>();
+  private readonly puffs: Puff[] = [];
+  private smokeClock = 0;
+  private overlay: OverlayId = 'none';
+  private overlayStamp = -1;
   private readonly walkers = new Map<number, { sprite: Sprite; seen: number }>();
   private readonly idle: Sprite[] = [];
   private readonly ghosts: Sprite[] = [];
@@ -101,7 +118,7 @@ export class WorldView {
     this.software = /swiftshader|llvmpipe|software|basic render/i.test(this.gpu);
     this.calm = options.calm ?? this.software;
     app.stage.addChild(this.root);
-    this.root.addChild(this.roads, this.marks, this.things, this.signs);
+    this.root.addChild(this.roads, this.tints, this.marks, this.things, this.signs);
     this.resize(app.renderer.screen.width, app.renderer.screen.height);
   }
 
@@ -135,6 +152,11 @@ export class WorldView {
     }
     for (const a of this.walkers.values()) a.sprite.destroy();
     for (const s of this.sparks) s.sprite.destroy();
+    for (const p of this.puffs) p.sprite.destroy();
+    for (const list of this.flames.values()) for (const f of list) f.destroy();
+    this.puffs.length = 0;
+    this.flames.clear();
+    this.setOverlay('none');
     this.roadSprites.clear();
     this.scenery.clear();
     this.buildings.clear();
@@ -177,7 +199,10 @@ export class WorldView {
       }
       this.topology = world.topology;
       this.water!.animate(world.s.flood.level / 10, now / 1000);
+      this.syncOverlay(world);
       this.syncWalkers(world, alpha);
+      this.syncFlames(world, now);
+      this.moveSmoke(world, dt);
       this.moveSparks(dt);
     }
     const z = camera.zoom;
@@ -249,7 +274,14 @@ export class WorldView {
         view.sprite.texture = stamp.texture;
         view.sprite.anchor.set(stamp.anchorX, stamp.anchorY);
       }
-      view.sprite.tint = b.id === this.selected ? 0xfff0b8 : b.active ? 0xffffff : 0xb9b0a6;
+      if (this.overlay !== 'none') {
+        const score = overlayScore(w, b, this.overlay);
+        view.sprite.tint = score === null ? 0xffffff : rampColor(score);
+        view.sprite.alpha = score === null ? 0.28 : 1;
+      } else {
+        view.sprite.alpha = 1;
+        view.sprite.tint = b.id === this.selected ? 0xfff0b8 : b.burning ? 0xd8a48c : b.active ? 0xffffff : 0xb9b0a6;
+      }
       this.syncSign(w, b, view);
     }
   }
@@ -344,13 +376,17 @@ export class WorldView {
   }
 
   private setMarks(marks: readonly CellMark[]): void {
-    const { children } = this.marks;
+    this.fillMarks(this.marks, marks);
+  }
+
+  private fillMarks(layer: Container, marks: readonly CellMark[]): void {
+    const { children } = layer;
     const stamp = this.atlas.get('cell');
     marks.forEach((m, i) => {
       let s = children[i] as Sprite | undefined;
       if (!s) {
         s = this.stamp(stamp);
-        this.marks.addChild(s);
+        layer.addChild(s);
       }
       s.visible = true;
       s.position.set((xOf(m.t) - yOf(m.t)) * 32, (xOf(m.t) + yOf(m.t)) * 16);
@@ -358,6 +394,27 @@ export class WorldView {
       s.alpha = m.alpha;
     });
     for (let i = marks.length; i < children.length; i++) children[i]!.visible = false;
+  }
+
+  // --- Calques -----------------------------------------------------------------------------------
+
+  get currentOverlay(): OverlayId {
+    return this.overlay;
+  }
+
+  setOverlay(id: OverlayId): void {
+    this.overlay = id;
+    this.overlayStamp = -1;
+    this.tick = -1;
+    if (id === 'none') this.fillMarks(this.tints, []);
+  }
+
+  private syncOverlay(w: World): void {
+    if (this.overlay === 'none') return;
+    const stamp = w.topology * 1_000_000 + (w.s.tick >> 5);
+    if (stamp === this.overlayStamp) return;
+    this.overlayStamp = stamp;
+    this.fillMarks(this.tints, overlayCells(w, this.overlay));
   }
 
   /** Case sous un point de l'écran, ou -1. */
@@ -404,8 +461,7 @@ export class WorldView {
 
   /** Image d'un dessin pour l'interface HTML. */
   thumbnail(type: BuildingType, width: number, height: number): string {
-    const s = this.atlas.get(type === 'house' ? 'house-3' : type === 'farm' ? 'farm-4' : type);
-    return cutout(s, width, height);
+    return cutout(this.atlas.get(menuKey(type)), width, height);
   }
 
   walkerThumb(a: Walker): string {
@@ -417,6 +473,75 @@ export class WorldView {
   }
 
   // --- Effets ------------------------------------------------------------------------------------
+
+  private syncFlames(w: World, now: number): void {
+    for (const [id, list] of this.flames) {
+      const b = w.get(id);
+      if (b?.burning) continue;
+      for (const f of list) f.destroy();
+      this.flames.delete(id);
+    }
+    for (const b of w.s.buildings) {
+      if (!b.burning) continue;
+      let list = this.flames.get(b.id);
+      const size = BUILDINGS[b.type].size;
+      if (!list) {
+        list = Array.from({ length: size * 2 }, (_, i) => {
+          const s = new Sprite();
+          const u = b.x + ((i * 0.37 + 0.25) % 1) * size;
+          const v = b.y + ((i * 0.61 + 0.35) % 1) * size;
+          s.position.set((u - v) * 32, (u + v) * 16 - 8 - (i % 3) * 8);
+          s.zIndex = (b.x + b.y + size - 1) * 10 + 1;
+          this.things.addChild(s);
+          return s;
+        });
+        this.flames.set(b.id, list);
+      }
+      list.forEach((s, i) => {
+        const stamp = this.atlas.get(`flame-${Math.floor(now / 90 + i * 2) % FLAME_FRAMES}`);
+        s.texture = stamp.texture;
+        s.anchor.set(stamp.anchorX, stamp.anchorY);
+        s.scale.set(0.7 + (i % 3) * 0.18);
+      });
+    }
+  }
+
+  /** Fumée des fours en activité et des incendies. */
+  private moveSmoke(w: World, dt: number): void {
+    const { puffs } = this;
+    let n = 0;
+    for (const p of puffs) {
+      p.age += dt;
+      const k = p.age / p.life;
+      if (k >= 1) {
+        p.sprite.destroy();
+        continue;
+      }
+      p.sprite.y -= dt * 15;
+      p.sprite.x += dt * p.drift;
+      p.sprite.scale.set(0.35 + k * 1.1);
+      p.sprite.alpha = 0.42 * (1 - k) * Math.min(1, k * 6);
+      puffs[n++] = p;
+    }
+    puffs.length = n;
+    this.smokeClock += dt;
+    if (this.smokeClock < 0.24 || puffs.length > 90 || this.overlay !== 'none') return;
+    this.smokeClock = 0;
+    for (const b of w.s.buildings) {
+      const fire = b.burning > 0;
+      const kiln = b.type === 'potter' && b.active && b.workers > 0 && b.stock!.clay > 1;
+      if (!fire && !(kiln && Math.random() < 0.5)) continue;
+      const s = this.stamp(this.atlas.get('smoke'));
+      const size = BUILDINGS[b.type].size;
+      const u = fire ? b.x + Math.random() * size : b.x + 1.55;
+      const v = fire ? b.y + Math.random() * size : b.y + 0.6;
+      s.position.set((u - v) * 32, (u + v) * 16 - (fire ? 26 : 31));
+      s.tint = fire ? 0x4a403c : 0xd9cfc2;
+      s.alpha = 0;
+      this.signs.addChildAt(s, 0);
+      puffs.push({ sprite: s, age: 0, life: 2.2 + Math.random() * 1.4, drift: 4 + Math.random() * 7 });
+    }
+  }
 
   /** Gerbe d'éclats au-dessus d'une case. */
   burst(t: number, color: number, count = 9): void {
@@ -462,17 +587,22 @@ export class WorldView {
 
 /** Problème le plus urgent d'un bâtiment, montré par une pastille. */
 export function signOf(w: World, b: Building): SignName | '' {
+  if (b.burning) return '';
   if (b.house) {
     const h = b.house;
     if (h.pop <= 0) return '';
-    if (h.down >= 4) return w.hasWater(b) ? 'food' : 'water';
-    return '';
+    if (h.sick > 0) return 'sick';
+    if (h.down < 4) return '';
+    const cause = missingFor(w, b, h.level);
+    return cause === 'variety' ? 'food' : cause === 'beauty' || cause === 'papyrus' || !cause ? '' : cause;
   }
   const def = BUILDINGS[b.type];
   if (!b.active) return 'paused';
   if (def.needsRoad && w.roadsBeside(b).length === 0) return 'road';
   if (def.workers > 0 && b.workers === 0) return 'worker';
   if (b.farm && b.stock!.grain > 0 && w.crew(b.id, 'porter') === 0) return 'full';
+  if (b.type === 'potter' && b.stock!.clay < 2 && b.workers > 0) return 'clay';
+  if (def.makes && b.stock![def.makes.good] >= OUTPUT_LIMIT) return 'full';
   return '';
 }
 
