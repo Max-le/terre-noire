@@ -111,31 +111,39 @@ une explication.
 Objectif : au moins 60 images par seconde avec 1 000 marcheurs, sur le Mac de Max, dans une fenêtre
 visible.
 
-**Cette mesure n'a pas encore été faite.** Le jeu a été développé sur un serveur Linux sans écran ni
-carte graphique utilisable, où un chiffre n'aurait pas de sens. Pour la faire :
+**Objectif atteint.** Mesure faite par Max sur son Mac, avec la version `a9e104c` :
+
+| Mesure | Valeur |
+|---|---|
+| Machine | MacBook Air M1 (2020) |
+| Navigateur | Chrome 159.0.0.0 |
+| Carte graphique | ANGLE (Apple, ANGLE Metal Renderer: Apple M1, Unspecified Version) |
+| Fenêtre | 1384 × 823, densité 2 |
+| Scène | 1 027 marcheurs, 202 bâtiments, 30 s |
+| Moyenne | 60 images par seconde |
+| 1 % le plus lent | 56,7 images par seconde |
+| Images les plus lentes | 17,8 ms, 17,7 ms, 17,7 ms, 17,7 ms, 17,7 ms |
+| Images au-delà de 17,5 ms | 1,6 % |
+| Calcul par image | 3,2 ms en moyenne, 7,5 ms au plus |
+| Date | 28 décembre 2026 |
+
+L'écran de ce Mac affiche au plus 60 images par seconde, soit une toutes les 16,7 ms. Une image sautée
+aurait pris environ 33 ms. La plus lente en a pris 17,8 : aucune n'a été sautée. Le calcul du jeu occupe en
+moyenne 3,2 ms sur les 16,7 disponibles, sans compter le dessin par la carte graphique.
+
+Pour refaire la mesure :
 
 ```
 npm install
 npm run bench
 ```
 
-Sans rien installer sur le Mac : `npm run lan` sur la machine qui a le projet, puis l'adresse « Network »
-suivie de `?bench` dans le navigateur du Mac.
+Sans rien installer sur la machine à mesurer : `npm run lan` sur celle qui a le projet, puis l'adresse
+« Network » suivie de `?bench` dans le navigateur de l'autre.
 
 La page s'ouvre : cliquez sur « Lancer la mesure » et laissez la fenêtre visible 35 secondes. La scène
 est toujours la même (une grande ville, 1 000 passants plus quelques travailleurs, un trajet de caméra
-fixe). Indiquez le modèle du Mac, copiez le tableau et collez-le ici à la place du suivant.
-
-| Mesure | Valeur |
-|---|---|
-| Machine | à mesurer |
-| Navigateur | à mesurer |
-| Moyenne | à mesurer |
-| Images les plus lentes | à mesurer |
-
-Seul indice disponible : sur le processeur de ce serveur (Intel i5-3320M, 2012), le calcul du jeu prend
-environ 6 ms par image dans cette scène, en 1280 × 720, sur les 16,7 ms permises à 60 images par seconde.
-Le temps de dessin par la carte graphique n'est pas compris dans ce chiffre.
+fixe). Indiquez le modèle de la machine, puis copiez le tableau.
 
 ## Tests
 
@@ -154,7 +162,8 @@ La suite Playwright comprend une partie complète de la mission 1, de l'accueil 
 
 ## Ce qui manque ou reste faible
 
-- **Performance sur Mac** : non mesurée, voir plus haut.
+- **Performance** : mesurée sur un seul Mac, dans Chrome, avec un écran à 60 images par seconde. Ni Safari,
+  ni un écran plus rapide, ni une machine plus ancienne n'ont été mesurés.
 - **Son** : aucun humain ne l'a encore écouté. Les niveaux et les durées ont été mesurés, pas le plaisir.
 - **Équilibrage** : les trois missions ont été gagnées dans le navigateur par Claude, avec les commandes du
   jeu et sans plan écrit d'avance. La mission 2 a pris 5 ans et 8 mois sur 10, malgré une première année sans

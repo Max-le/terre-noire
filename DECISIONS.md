@@ -18,8 +18,8 @@ Choix faits sans demander, avec leur raison. Le plus récent en bas.
 7. **Crue en coudées.** L'échelle du nilomètre (12 : disette, 16 : abondance, 18 : désastre) donne
    un nombre simple à comparer avec la hauteur de chaque case.
 8. **Mesure de performance sur Mac.** La session de développement tourne sur un serveur Linux sans
-   écran ni accélération graphique. La mesure demandée sera faite par Max sur son Mac avec la page
-   de test. Aucun chiffre mesuré ailleurs n'est présenté comme équivalent.
+   écran ni accélération graphique. La mesure demandée a été faite par Max sur son Mac, avec la
+   page de test, le 28 décembre 2026. Aucun chiffre mesuré ailleurs n'est présenté comme équivalent.
 9. **Le palais achète et vend du grain.** Ajouté après la première partie : une fois la moisson rentrée, il
    n'y avait plus rien à décider. Vendre finance la croissance mais parie sur la prochaine crue. Acheter
    coûte cher, mais une famine se rattrape toujours.

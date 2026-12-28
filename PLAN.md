@@ -12,7 +12,7 @@ Chaque jalon se termine de la même façon : tests, partie jouée dans le naviga
 - [x] **J3. Monument et modes.** Pyramide par étapes, trois missions, tutoriel, bac à sable.
 - [x] **J4. Sauvegardes.** IndexedDB, version de format, export, import, refus des fichiers invalides.
 - [x] **J5. Preuves.** Test Playwright de la mission 1 par l'interface, test d'identité des
-      sauvegardes, scène de mesure à 1 000 marcheurs. Reste la mesure sur le Mac, par Max.
+      sauvegardes, scène de mesure à 1 000 marcheurs. Mesure faite par Max sur son Mac.
 - [x] **J6. Esthétique.** Un vrai chantier, demandé par Max.
   - [x] Décor : falaises naturelles, herbes, eau limoneuse pendant la crue, plaine qui verdit puis
         jaunit, ombres de nuages, reflets, barques, ibis et hippopotames.
@@ -33,7 +33,8 @@ Chaque jalon se termine de la même façon : tests, partie jouée dans le naviga
         danseuses et harpistes pendant les fêtes. Mode contemplation.
   - [x] Musique construite sur des thèmes.
   - [x] Preuves : joueur imprévisible, missions 2 et 3 rejouées par l'interface.
-- [ ] **Après.** Mesure de performance sur le Mac de Max, à reporter dans le README.
+- [x] **Après.** Mesure de performance sur le Mac de Max : 60 images par seconde avec 1 027 marcheurs,
+      aucune image sautée. Tableau dans le README.
 
 Si le temps manque, l'ordre de priorité est celui de la demande : boucle stable et amusante,
 interface claire, contenu, finition visuelle.
