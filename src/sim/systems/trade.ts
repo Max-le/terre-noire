@@ -27,6 +27,35 @@ export function openRoute(w: World, id: PartnerId): void {
   w.log('good', 'trade.open', { partner: id });
 }
 
+/** Ce que la caravane peut échanger dans cet entrepôt aujourd'hui, selon les consignes du joueur. */
+function dealAt(w: World, partner: PartnerDef, target: Building, good: TradeGood, spent: number): { amount: number; value: number } {
+  const rule = w.s.trade.policy[good];
+  if (rule.mode === 'export') {
+    const amount = Math.max(0, Math.min(partner.buys[good] ?? 0, target.stock![good], warehouseStock(w, good) - rule.limit));
+    return { amount: -amount, value: amount * PRICES[good].export };
+  }
+  if (rule.mode !== 'import') return { amount: 0, value: 0 };
+  const unit = PRICES[good].import;
+  const wish = Math.min(partner.sells[good] ?? 0, rule.limit - warehouseStock(w, good), bayRoom(w, target, good));
+  const amount = Math.max(0, Math.min(wish, Math.floor(Math.max(0, w.s.money - spent) / unit)));
+  return { amount, value: amount * unit };
+}
+
+/** Entrepôt ouvert où cette caravane fera les plus grosses affaires, le plus ancien en cas d'égalité. */
+export function tradeTarget(w: World, id: PartnerId): Building | undefined {
+  let best: Building | undefined;
+  let most = -1;
+  for (const b of w.s.buildings) {
+    if (b.type !== 'warehouse' || !isOpen(b)) continue;
+    const value = TRADE_GOODS.reduce((sum, g) => sum + dealAt(w, PARTNERS[id], b, g, 0).value, 0);
+    if (value > most) {
+      best = b;
+      most = value;
+    }
+  }
+  return best;
+}
+
 /** Envoie les caravanes du mois. Chaque partenaire a son propre calendrier. */
 export function tradeMonth(w: World): void {
   const { year, month } = dateOf(w.s.tick);
@@ -35,7 +64,7 @@ export function tradeMonth(w: World): void {
     const partner: PartnerDef = PARTNERS[id];
     if (!w.s.trade.routes[id] || (now + i) % partner.every !== 0) return;
     if (!wantsDeal(w, partner)) return;
-    const target = w.s.buildings.find((b) => b.type === 'warehouse' && isOpen(b));
+    const target = tradeTarget(w, id);
     if (!target) {
       w.logEvery(180, 'warn', 'trade.noWarehouse', { partner: id });
       return;
@@ -54,20 +83,10 @@ export function tradeAt(w: World, a: Walker, target: Building): void {
   let earned = 0;
   let spent = 0;
   for (const good of TRADE_GOODS) {
-    const rule = w.s.trade.policy[good];
-    const most = rule.mode === 'export' ? partner.buys[good] : rule.mode === 'import' ? partner.sells[good] : 0;
-    if (!most) continue;
-    if (rule.mode === 'export') {
-      const amount = Math.max(0, Math.min(most, target.stock![good], warehouseStock(w, good) - rule.limit));
-      target.stock![good] -= amount;
-      earned += amount * PRICES[good].export;
-    } else {
-      const unit = PRICES[good].import;
-      const wish = Math.min(most, rule.limit - warehouseStock(w, good), bayRoom(w, target, good));
-      const amount = Math.max(0, Math.min(wish, Math.floor(Math.max(0, w.s.money - spent) / unit)));
-      target.stock![good] += amount;
-      spent += amount * unit;
-    }
+    const { amount, value } = dealAt(w, partner, target, good, spent);
+    target.stock![good] += amount;
+    if (amount < 0) earned += value;
+    else spent += value;
   }
   earned = Math.round(earned);
   spent = Math.round(spent);

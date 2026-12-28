@@ -1,4 +1,4 @@
-import { CELLS, SIZE, xOf, yOf } from './grid';
+import { CELLS, SIZE, eachNeighbor, xOf, yOf } from './grid';
 
 /**
  * Parcours en largeur sur les routes. L'objet garde ses tableaux d'un appel à l'autre pour ne
@@ -61,6 +61,21 @@ export class RoadSearch {
     }
     return best;
   }
+}
+
+/** Cases où l'on peut aller à pied depuis `start`, marquées 1. */
+export function landReach(walkable: (t: number) => boolean, start: number): Uint8Array {
+  const seen = new Uint8Array(CELLS);
+  const stack = [start];
+  seen[start] = 1;
+  while (stack.length) {
+    eachNeighbor(stack.pop()!, (n) => {
+      if (seen[n] || !walkable(n)) return;
+      seen[n] = 1;
+      stack.push(n);
+    });
+  }
+  return seen;
 }
 
 /**

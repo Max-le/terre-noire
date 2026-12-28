@@ -123,6 +123,8 @@ const vacancy = (b: Building): number => {
 
 export function migrationDay(w: World): void {
   const { s } = w;
+  const shut = s.buildings.find((b) => b.house && b.house.pop <= 0 && !w.canReach(b));
+  if (shut) w.logEvery(60, 'warn', 'house.unreachable', {}, shut.y * 64 + shut.x);
   if (s.morale >= MIGRATION.arriveAbove) {
     if (s.arrivals < 0) s.arrivals = 0;
     s.arrivals = Math.min(MIGRATION.firstWave * 100, s.arrivals + Math.min(80, 20 + (s.morale - MIGRATION.arriveAbove) * 1.2));
@@ -148,10 +150,10 @@ export function migrationDay(w: World): void {
   }
 }
 
-/** Places libres dans toute la ville. */
+/** Places libres dans les maisons où l'on peut entrer. */
 export function vacancies(w: World): number {
   let sum = 0;
-  for (const b of w.s.buildings) if (b.house && !b.burning) sum += Math.max(0, vacancy(b));
+  for (const b of w.s.buildings) if (b.house && !b.burning && w.canReach(b)) sum += Math.max(0, vacancy(b));
   return sum;
 }
 
@@ -168,14 +170,14 @@ export function welcome(w: World, groups: number): number {
   return people;
 }
 
-/** La maison la plus vide, la plus ancienne en cas d'égalité. */
+/** La maison la plus vide, la plus ancienne en cas d'égalité. Une maison encerclée ne bloque pas les autres. */
 function roomiest(w: World): Building | undefined {
   let best: Building | undefined;
   let bestShare = 0;
   for (const b of w.s.buildings) {
     if (!b.house || b.burning) continue;
     const share = vacancy(b) / HOUSE_LEVELS[b.house.level]!.capacity;
-    if (share > bestShare) {
+    if (share > bestShare && w.canReach(b)) {
       best = b;
       bestShare = share;
     }
@@ -186,10 +188,7 @@ function roomiest(w: World): Building | undefined {
 function sendSettlers(w: World, house: Building): void {
   const amount = Math.min(MIGRATION.group, vacancy(house));
   const path = landPath(w.walkable, w.s.map.road, w.s.map.entry, (t) => w.isBeside(house, t));
-  if (!path) {
-    w.logEvery(60, 'warn', 'house.unreachable', {}, house.y * 64 + house.x);
-    return;
-  }
+  if (!path) return;
   house.house!.incoming += amount;
   w.spawn('settler', path, 0, house.id, { amount });
 }

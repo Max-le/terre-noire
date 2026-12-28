@@ -3,7 +3,7 @@ import { landPath } from '../path';
 import type { Building, Deal, Walker } from '../types';
 import type { World } from '../world';
 import { isOpen, roomFor } from './logistics';
-import { tradeAt } from './trade';
+import { tradeAt, tradeTarget } from './trade';
 
 /** Le palais échange du grain contre de l'argent, dans les deux sens. Une seule caravane à la fois. */
 export type PalaceDeal = Extract<Deal, 'palaceSells' | 'palaceBuys'>;
@@ -59,10 +59,40 @@ export function giftDay(w: World): void {
   w.log('good', 'gift.sent', { amount: w.def.gift });
 }
 
+/**
+ * Le bâtiment visé n'existe plus : la caravane en cherche un autre. À défaut elle repart, et le joueur ne
+ * perd ni le don du palais, qui reviendra, ni l'argent du grain déjà payé.
+ */
+export function divertCaravan(w: World, a: Walker): void {
+  const target = a.deal === 'trade' ? tradeTarget(w, a.partner!) : granaryFor(w, a.deal!);
+  const path = target && landPath(w.walkable, w.s.map.road, a.tile, (t) => w.isBeside(target, t));
+  if (path) {
+    a.target = target.id;
+    a.path = path.slice(1);
+    return;
+  }
+  if (a.deal === 'gift') w.s.giftSent = false;
+  else if (a.deal === 'palaceSells') {
+    w.pay('relief', PALACE.sellsAt);
+    w.log('warn', 'palaceSells.lost', { price: PALACE.sellsAt }, a.tile);
+  }
+  a.amount = 0;
+  leaveTown(w, a);
+}
+
+function leaveTown(w: World, a: Walker): void {
+  a.phase = 'back';
+  a.target = 0;
+  const path = landPath(w.walkable, w.s.map.road, a.tile, (t) => t === w.s.map.exit);
+  if (path) a.path = path.slice(1);
+  else w.dismiss(a);
+}
+
 export function caravanArrives(w: World, a: Walker): void {
   if (a.phase === 'back') return w.dismiss(a);
   const target = w.get(a.target);
-  if (target?.stock) {
+  if (!target) return divertCaravan(w, a);
+  if (target.stock) {
     if (a.deal === 'trade') tradeAt(w, a, target);
     else if (a.deal === 'palaceBuys') {
       const taken = Math.min(PALACE.amount, target.stock.grain);
@@ -78,9 +108,5 @@ export function caravanArrives(w: World, a: Walker): void {
       a.amount = 0;
     }
   }
-  a.phase = 'back';
-  a.target = 0;
-  const path = landPath(w.walkable, w.s.map.road, a.tile, (t) => t === w.s.map.exit);
-  if (path) a.path = path.slice(1);
-  else w.dismiss(a);
+  leaveTown(w, a);
 }

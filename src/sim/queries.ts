@@ -262,6 +262,7 @@ export function cityIssues(w: World): Issue[] {
   const makers = s.buildings.filter((b) => (b.farm || BUILDINGS[b.type].makes) && w.roadsBeside(b).length > 0);
   add('bad', 'cutOff', makers.filter((b) => deliveryState(w, b) === 'cut'));
   add('warn', 'noTaker', makers.filter((b) => deliveryState(w, b) === 'none'));
+  add('warn', 'shutIn', s.buildings.filter((b) => b.house && !w.canReach(b)));
   add('warn', 'houseNoRoad', homes.filter((b) => !w.roadsNear(b).length));
   add('warn', 'noWater', homes.filter((b) => !w.hasWater(b)));
   add('warn', 'idle', works.filter((b) => b.active && b.workers === 0 && w.roadsBeside(b).length > 0));

@@ -4,7 +4,7 @@ import { randInt } from '../rng';
 import type { Walker, WalkerKind } from '../types';
 import type { World } from '../world';
 import { carrierArrives, goHome } from './logistics';
-import { caravanArrives } from './palace';
+import { caravanArrives, divertCaravan } from './palace';
 import { serveAround, serviceArrives } from './services';
 import { settlersArrive } from './population';
 
@@ -89,6 +89,7 @@ function blocked(w: World, a: Walker): void {
       a.path = path.slice(1);
       return;
     }
+    if (a.kind === 'merchant' && a.phase === 'out') return divertCaravan(w, a);
     if (a.kind === 'settler') {
       const h = w.get(a.target)?.house;
       if (h) h.incoming = Math.max(0, h.incoming - a.amount);

@@ -9,7 +9,7 @@ import { vacancies, welcome } from './population';
 
 /** 0 : première réponse, qui demande un effort. 1 : seconde, appliquée aussi sans réponse. */
 export type Answer = 0 | 1;
-export type AnswerRefusal = 'money' | 'noGrain' | 'nothing';
+export type AnswerRefusal = 'money' | 'noGrain' | 'noRoom' | 'noYard' | 'nothing';
 
 const granaries = (w: World): Building[] => w.s.buildings.filter((b) => b.type === 'granary').sort((a, b) => b.stock!.grain - a.stock!.grain);
 const grainTotal = (w: World): number => granaries(w).reduce((sum, b) => sum + b.stock!.grain, 0);
@@ -74,9 +74,11 @@ export function answerRefusal(w: World, answer: Answer): AnswerRefusal | null {
   if (answer === 1) return null;
   switch (e.id) {
     case 'nomads':
-      return grainTotal(w) < EVENTS.nomads.grain ? 'noGrain' : null;
+      return grainTotal(w) < EVENTS.nomads.grain ? 'noGrain' : vacancies(w) <= 0 ? 'noRoom' : null;
     case 'levy':
       return grainTotal(w) < EVENTS.levy.grain ? 'noGrain' : null;
+    case 'barge':
+      return !stoneYard(w) ? 'noYard' : w.s.money < EVENTS.barge.cost ? 'money' : null;
     default:
       return w.s.money < EVENTS[e.id].cost ? 'money' : null;
   }
@@ -142,8 +144,7 @@ export function resolve(w: World, answer: Answer): void {
     case 'barge':
       if (yes) {
         w.pay('imports', -EVENTS.barge.cost);
-        const yard = stoneYard(w);
-        if (yard) yard.stock!.stone += EVENTS.barge.stone;
+        stoneYard(w)!.stock!.stone += EVENTS.barge.stone;
         w.log('good', 'event.barge.yes', { stone: EVENTS.barge.stone });
       }
       break;

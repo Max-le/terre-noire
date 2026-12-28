@@ -9,7 +9,7 @@ import { TRADE_GOODS } from '../data/trade';
 import { START_TICK } from './calendar';
 import { CELLS, distToSquare, eachCell, xOf, yOf } from './grid';
 import { generateMap } from './mapgen';
-import { RoadSearch, landPath } from './path';
+import { RoadSearch, landPath, landReach } from './path';
 import {
   LEDGER_KEYS, PLAIN, DESERT, WALKER_KINDS,
   type Building, type GameState, type HouseState, type Ledger, type LedgerKey, type LogKind, type Stock, type TradeState,
@@ -102,6 +102,7 @@ export class World {
   private served = new Map<number, Building[]>();
   private watered: Uint8Array | null = null;
   private pleasant: Int16Array | null = null;
+  private reach: Uint8Array | null = null;
 
   constructor(state: GameState) {
     this.s = state;
@@ -160,6 +161,7 @@ export class World {
     this.served.clear();
     this.watered = null;
     this.pleasant = null;
+    this.reach = null;
   }
 
   // --- Voisinage -----------------------------------------------------------------------------
@@ -264,6 +266,16 @@ export class World {
   /** Cases où l'on se tient pour entrer dans le bâtiment. */
   isBeside(b: Building, t: number): boolean {
     return distToSquare(xOf(t), yOf(t), b.x, b.y, BUILDINGS[b.type].size) === 1;
+  }
+
+  /** Un arrivant peut-il venir à pied de la route royale jusqu'à ce bâtiment ? Faux s'il est encerclé. */
+  canReach(b: Building): boolean {
+    const reach = (this.reach ??= landReach(this.walkable, this.s.map.entry));
+    let open = false;
+    eachCell(b.x - 1, b.y - 1, BUILDINGS[b.type].size + 2, (t) => {
+      if (reach[t]) open = true;
+    });
+    return open;
   }
 
   /** Nouveau chemin à travers champs vers la destination d'un marcheur. */

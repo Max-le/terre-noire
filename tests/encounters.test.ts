@@ -62,6 +62,20 @@ describe('rencontres', () => {
     expect(apply(w, { type: 'answer', answer: 0 })).toEqual({ ok: false, reason: 'noGrain' });
   });
 
+  it('ne font rien payer quand la promesse ne peut pas être tenue', () => {
+    const w = town();
+    w.s.money = 5000;
+    granary(w).stock!.grain = 1500;
+    // Aucun entrepôt pour la pierre, puis aucune place pour les nomades.
+    meet(w, 'barge');
+    expect(apply(w, { type: 'answer', answer: 0 })).toEqual({ ok: false, reason: 'noYard' });
+    for (const b of w.s.buildings) if (b.house) b.house.pop = 32;
+    meet(w, 'nomads');
+    expect(apply(w, { type: 'answer', answer: 0 })).toEqual({ ok: false, reason: 'noRoom' });
+    expect(w.s.money).toBe(5000);
+    expect(granary(w).stock!.grain).toBe(1500);
+  });
+
   it('tiennent exactement leurs promesses', () => {
     const w = town();
     granary(w).stock!.grain = 1000;
@@ -82,6 +96,10 @@ describe('rencontres', () => {
       for (const answer of [0, 1] as const) {
         const w = town();
         w.s.money = 5000;
+        put(w, 'warehouse', 33, 38);
+        road(w, 31, 38, 32, 38);
+        days(w, 1);
+        put(w, 'house', 35, 26);
         granary(w).stock!.grain = 1500;
         meet(w, id);
         const copy = new World(parseSave(JSON.stringify(toSaveFile(w.s))).state);
