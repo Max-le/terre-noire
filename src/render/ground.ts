@@ -84,8 +84,8 @@ uniform sampler2D uGround;
 uniform sampler2D uNoise;
 void main() {
   vec4 c = texture(uGround, vUV);
-  float g = texture(uNoise, vUV * 9.0).r + texture(uNoise, vUV.yx * 17.0 + 0.37).r * 0.6;
-  finalColor = vec4(c.rgb * (0.915 + g * 0.106), c.a);
+  float g = texture(uNoise, vUV * 6.7).g + texture(uNoise, vUV.yx * 11.3 + 0.37).b;
+  finalColor = vec4(c.rgb * (0.945 + g * 0.055), c.a);
 }`;
 
 function groundMesh(canvas: HTMLCanvasElement, x: number, y: number, grain: BufferImageSource | null): Mesh<MeshGeometry, Shader> {
@@ -159,6 +159,9 @@ export function bakeGround(map: MapState, noise: Float32Array, grain: BufferImag
     );
   };
 
+  // Purement décoratif : le hasard du navigateur convient.
+  const speck = Float32Array.from({ length: 65536 }, () => (Math.random() + Math.random() - 1) * 7);
+
   for (let cy = 0; cy < HEIGHT; cy += CHUNK) {
     for (let cx = 0; cx < WIDTH; cx += CHUNK) {
       const w = Math.min(CHUNK, WIDTH - cx);
@@ -169,6 +172,7 @@ export function bakeGround(map: MapState, noise: Float32Array, grain: BufferImag
       let any = false;
       for (let y = 0; y < h; y++) {
         const b = (TOP + cy + y + 0.5) / 32;
+        const shift = Math.floor(speck[(cy + y) & 0xffff]! * 7919 + (cy + y) * 40503) & 0xffff;
         for (let x = 0; x < w; x++) {
           const a = (LEFT + cx + x + 0.5) / 64;
           const u = b + a;
@@ -233,8 +237,8 @@ export function bakeGround(map: MapState, noise: Float32Array, grain: BufferImag
             cg += (bed[1] - cg) * m;
             cb += (bed[2] - cb) * m;
           }
-          // Grain fin.
-          const grain = (((x * 73 + y * 151 + ((x * y) & 63) * 37) & 31) - 15) * 0.32;
+          // Grain fin : chaque ligne lit la table à un endroit différent, aucune trame n'apparaît.
+          const grain = speck[(x + shift) & 0xffff]!;
           const fog = out <= 0 ? 0 : smooth(0, APRON, out + n1 * 2 - 1);
           const o = (y * w + x) * 4;
           px[o] = cr + grain + (haze[0] - cr) * fog;

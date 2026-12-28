@@ -140,7 +140,8 @@ export class WaterLayer {
       alphaMode: 'no-premultiply-alpha',
     });
     const texels = new Uint8Array(256 * 256 * 4);
-    noise.forEach((v, i) => texels.fill(Math.round(v * 255), i * 4, i * 4 + 4));
+    // Rouge : bruit doux, pour l'eau et les nuages. Vert et bleu : grains de sable indépendants.
+    noise.forEach((v, i) => texels.set([Math.round(v * 255), Math.random() * 256, Math.random() * 256, 255], i * 4));
     this.noise = new BufferImageSource({
       resource: texels, width: 256, height: 256, format: 'rgba8unorm', scaleMode: 'linear', addressMode: 'repeat',
       alphaMode: 'no-premultiply-alpha',
