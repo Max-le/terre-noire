@@ -195,6 +195,28 @@ describe('conseil', () => {
     expect(cityIssues(w).find((i) => i.key === 'lack.pottery')?.params).toMatchObject({ why: 'pottery.short', use: 14, make: 4 });
   });
 
+  it('explique un marché vide : greniers vides, trop loin, ou coupés de lui', () => {
+    const w = world('freeBend');
+    w.s.money = 20_000;
+    const home = put(w, 'house', 29, 24);
+    put(w, 'market', 32, 24);
+    const near = put(w, 'granary', 28, 29);
+    days(w, 40);
+    for (const b of w.s.buildings) if (b.stock) Object.assign(b.stock, { grain: 0, fish: 0 });
+    Object.assign(home.house!, { grain: 0, fish: 0 });
+    for (const b of w.s.buildings) b.workers = Math.max(b.workers, 1);
+    expect(diagnose(w, home, 'food').key).toBe('food.empty');
+    near.stock!.grain = 500;
+    expect(diagnose(w, home, 'food').key).toBe('food.onTheWay');
+    near.stock!.grain = 0;
+    const far = put(w, 'granary', 32, 41);
+    far.stock!.grain = 500;
+    expect(diagnose(w, home, 'food')).toMatchObject({ key: 'food.farGranary' });
+    apply(w, { type: 'demolish', tiles: [at(far.x, far.y)] });
+    put(w, 'granary', 40, 30).stock!.grain = 500;
+    expect(diagnose(w, home, 'food').key).toBe('food.cutMarket');
+  });
+
   it('chaque ligne du conseil et chaque raison a un texte en français', () => {
     const w = world('freeCliffs');
     for (const need of ['religion', 'pottery', 'health', 'variety', 'beauty', 'papyrus'] as const) {

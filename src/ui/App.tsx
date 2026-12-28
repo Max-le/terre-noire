@@ -96,7 +96,14 @@ function Screen() {
 
   if (!game.world) return <><Title onStart={start} onLoad={load} />{wait}</>;
   const { s } = game.world;
-  if (game.bare) return <button type="button" class="bare" data-testid="bare" onClick={() => game.setBare(false)}><kbd>H</kbd> pour retrouver l’interface</button>;
+  // Sans l'interface, une rencontre passerait inaperçue : le rappel revient et reste.
+  if (game.bare) {
+    return (
+      <button type="button" class={`bare ${s.encounter ? 'calls' : ''}`} data-testid="bare" onClick={() => game.setBare(false)}>
+        {s.encounter && 'Quelqu’un attend votre réponse. '}<kbd>H</kbd> pour retrouver l’interface
+      </button>
+    );
+  }
   return (
     <>
       {wait}

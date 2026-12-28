@@ -141,12 +141,14 @@ function diagnoseMarket(w: World, b: Building): Reason {
     return last < 0 ? why('food.waiting') : why('food.slowMarket', { days: daysBetween(last, w.s.tick) });
   }
   if (!w.s.buildings.some((c) => c.type === 'granary')) return why('food.noGranary');
-  if (foodReserve(w) <= 0) return why('food.empty');
+  const full = w.s.buildings.filter((c) => c.type === 'granary' && stored(c) > 0);
+  if (!full.length) return why('food.empty');
+  // Distance du marché au grenier plein le plus proche.
   search.run(w.s.map.road, markets.flatMap((m) => w.roadsBeside(m)));
-  const steps = w.s.buildings.filter((c) => c.type === 'granary' && stored(c) > 0).map((c) => search.nearest(w.roadsBeside(c))).filter((t) => t >= 0).map((t) => search.dist[t]!);
-  if (!steps.length) return why('food.cutMarket');
-  const nearest = Math.min(...steps);
-  return nearest > 15 ? why('food.farGranary', { steps: nearest }) : why('food.onTheWay');
+  const door = search.nearest(full.flatMap((c) => w.roadsBeside(c)));
+  if (door < 0) return why('food.cutMarket');
+  const steps = search.dist[door]!;
+  return steps > 15 ? why('food.farGranary', { steps }) : why('food.onTheWay');
 }
 
 /** Habitants que ce marché doit nourrir : ceux à sa portée, partagés avec les autres marchés ouverts. */

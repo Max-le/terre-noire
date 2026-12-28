@@ -93,3 +93,23 @@ test('la page de mesure rend un rapport complet', async ({ page }) => {
   for (const line of ['Navigateur', 'Moyenne', '1 % le plus lent', 'Images les plus lentes']) expect(text).toContain(line);
   expect(Number(/Scène \| ([\d\s\u202f]+) marcheurs/.exec(text)![1]!.replace(/\D/g, ''))).toBeGreaterThanOrEqual(1000);
 });
+
+test('le mode contemplation masque tout, prévient d’une rencontre et rend l’interface', async ({ page, d, start }) => {
+  await start('furrow');
+  await d.build('house', [29, 24], [32, 24]);
+  await d.putAway();
+  await page.keyboard.press('h');
+  await expect(page.locator('.topbar')).toHaveCount(0);
+  await expect(page.locator('.build')).toHaveCount(0);
+  await expect(page.getByTestId('bare')).toBeVisible();
+  // Les raccourcis de construction dorment, le temps et la touche H restent.
+  await page.keyboard.press('r');
+  await page.keyboard.press('c');
+  await expect(page.getByTestId('advisors')).toHaveCount(0);
+  await page.keyboard.press('h');
+  await expect(page.locator('.topbar')).toBeVisible();
+  await expect(page.getByTestId('tool-road')).toHaveAttribute('aria-pressed', 'false');
+  await page.keyboard.press('h');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.topbar')).toBeVisible();
+});
