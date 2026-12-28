@@ -79,8 +79,11 @@ export class ScreenPlayer implements Planner {
         const { year, month } = await this.d.date();
         log(`an ${year} mois ${month}, ${this.s.stats.population} habitants : ${step.name}`);
         step.act();
-        while (this.todo.length && !(await outcome.count())) await this.todo.shift()!();
+        // Comme un joueur : on construit en pause, puis on relance le temps.
+        await this.d.speed(0);
+        while (this.todo.length) await this.todo.shift()!();
         await this.d.putAway();
+        await this.d.speed(3);
       }
       if (await meeting.count()) await this.page.getByTestId((await meeting.isEnabled()) ? 'answer-0' : 'answer-1').click();
       await this.page.waitForTimeout(300);

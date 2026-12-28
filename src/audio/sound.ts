@@ -1,12 +1,14 @@
 import { SCALE, playCue, type Cue } from './cues';
-import { drum, noiseBuffer, playBuffer, pluckBuffer, reed, tone, type Out } from './synth';
+import { BEAT, Composer } from './music';
+import { noiseBuffer, pluckBuffer, tone, type Out } from './synth';
 
 export type { Cue } from './cues';
 
 /** Écart minimal entre deux sons du même type, en secondes. */
 const THROTTLE: Partial<Record<Cue, number>> = { upgrade: 0.5, decay: 1.2, built: 0.05, demolished: 0.1, bad: 1.5, warn: 0.8, good: 0.6, coin: 0.4 };
 
-const BEAT = 0.46;
+/** Volume de la musique quand le réglage est au maximum. */
+export const MUSIC_LEVEL = 1.8;
 
 /** Effets, ambiance et musique. Rien ne joue avant le premier geste du joueur : c'est la règle des navigateurs. */
 export class Sound {
@@ -20,9 +22,7 @@ export class Sound {
   private readonly last = new Map<Cue, number>();
   private timer = 0;
   private nextBeat = 0;
-  private beat = 0;
-  private note = 5;
-  private rest = 0;
+  private composer!: Composer;
   private birdAt = 0;
   private levels = { sound: 0.7, music: 0.4 };
   private near = 0;
@@ -59,6 +59,7 @@ export class Sound {
     this.score.connect(delay).connect(back).connect(delay);
     back.connect(master);
     this.strings = SCALE.map((f) => pluckBuffer(ctx, f));
+    this.composer = new Composer(this.noise, this.strings);
     this.breeze();
     this.setLevels(this.levels.sound, this.levels.music);
     this.nextBeat = ctx.currentTime + 1.2;
@@ -73,7 +74,7 @@ export class Sound {
     const now = this.ctx.currentTime;
     this.effects.gain.setTargetAtTime(sound, now, 0.05);
     this.air.gain.setTargetAtTime(sound * 0.5, now, 0.2);
-    this.score.gain.setTargetAtTime(music * 0.75, now, 0.2);
+    this.score.gain.setTargetAtTime(music * MUSIC_LEVEL, now, 0.2);
   }
 
   /** Proximité du fleuve au centre de l'écran, de 0 à 1. */
@@ -125,7 +126,7 @@ export class Sound {
       lfo.start();
       return g;
     };
-    layer('lowpass', 330, 0.6, 0.1, 150, 0.07);
+    layer('lowpass', 330, 0.6, 0.18, 150, 0.07);
     this.river = layer('bandpass', 820, 0.7, 0.03, 260, 0.23);
   }
 
@@ -138,7 +139,7 @@ export class Sound {
 
   // --- Musique -----------------------------------------------------------------------------------
 
-  /** Écrit la musique au fur et à mesure : une marche au hasard sur la gamme, avec des silences. */
+  /** Écrit la musique au fur et à mesure, une demi-seconde à l'avance. */
   private compose(): void {
     const ctx = this.ctx!;
     if (ctx.state !== 'running') return;
@@ -148,48 +149,9 @@ export class Sound {
       this.chirp(this.birdAt);
       this.birdAt += 5 + Math.random() * 14;
     }
-    const o: Out = { ctx, dest: this.score };
     while (this.nextBeat < horizon) {
-      const at = this.nextBeat;
-      const bar = this.beat % 8;
-      const section = Math.floor(this.beat / 64) % 4;
-      if (this.levels.music > 0 && section !== 3) {
-        if (bar === 0) playBuffer(o, this.strings[section === 1 ? 3 : 0]!, at, 0.2, 0.5);
-        if (bar === 4) playBuffer(o, this.strings[4]!, at, 0.13, 0.5);
-        if (section > 0) {
-          if (bar === 0) drum(o, this.noise, at, 0.13);
-          if (bar === 3 || bar === 6) drum(o, this.noise, at, 0.09, true);
-          if (bar === 5) drum(o, this.noise, at, 0.08);
-        }
-        this.pluckMelody(o, at, bar);
-        if (section === 2 && this.beat % 16 === 0) this.reedPhrase(o, at);
-      }
+      if (this.levels.music > 0) this.composer.beat({ ctx, dest: this.score }, this.nextBeat);
       this.nextBeat += BEAT;
-      this.beat++;
-    }
-  }
-
-  private pluckMelody(o: Out, at: number, bar: number): void {
-    if (this.rest > 0) {
-      this.rest--;
-      return;
-    }
-    if (Math.random() < (bar === 0 ? 0.1 : 0.36)) return;
-    this.note = Math.max(2, Math.min(SCALE.length - 1, this.note + [-2, -1, -1, 1, 1, 2][Math.floor(Math.random() * 6)]!));
-    playBuffer(o, this.strings[this.note]!, at, 0.2);
-    // Parfois une petite note de passage.
-    if (Math.random() < 0.28) playBuffer(o, this.strings[Math.max(2, this.note - 1)]!, at + BEAT / 2, 0.13);
-    if (bar === 7 && Math.random() < 0.5) this.rest = 3 + Math.floor(Math.random() * 5);
-  }
-
-  private reedPhrase(o: Out, at: number): void {
-    let i = 7 + Math.floor(Math.random() * 3);
-    let t = at;
-    for (let k = 0; k < 4; k++) {
-      const length = BEAT * (k === 3 ? 4 : 1 + Math.floor(Math.random() * 2));
-      reed(o, this.noise, SCALE[i]!, t, length * 0.96, 0.075);
-      t += length;
-      i = Math.max(4, Math.min(SCALE.length - 1, i + [-2, -1, 1][Math.floor(Math.random() * 3)]!));
     }
   }
 }
