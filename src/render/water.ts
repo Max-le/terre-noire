@@ -31,6 +31,7 @@ uniform float uLevel;
 uniform float uTime;
 uniform float uCalm;
 uniform float uSilt;
+uniform float uAcross;
 uniform float uGreen;
 uniform float uGold;
 void main() {
@@ -60,11 +61,15 @@ void main() {
     vec3 muddy = mix(vec3(0.60, 0.48, 0.32), vec3(0.39, 0.35, 0.25), smoothstep(0.0, 1.0, k));
     vec3 w = mix(clear, muddy, uSilt * (0.72 + n * 0.5));
     if (uCalm < 0.5) {
-      float a = texture(uNoise, vCell * vec2(0.17, 0.09) + vec2(uTime * 0.006, uTime * 0.021)).r;
-      float b = texture(uNoise, vCell * vec2(0.23, 0.13) + vec2(-uTime * 0.009, uTime * 0.014)).r;
-      float wave = (a + b) * 0.5;
-      w += (wave - 0.5) * 0.22;
-      w += smoothstep(0.60, 0.68, wave) * 0.16 * k;
+      // Repère du courant : x en travers du fleuve, y dans son sens.
+      vec2 q = mix(vCell, vCell.yx, uAcross);
+      float a = texture(uNoise, q * vec2(0.17, 0.07) + vec2(uTime * 0.006, uTime * 0.021)).r;
+      float b = texture(uNoise, q * vec2(0.23, 0.10) + vec2(-uTime * 0.009, uTime * 0.014)).r;
+      w += ((a + b) * 0.5 - 0.5) * 0.20;
+      // Reflets : de petits traits de lumière étirés par le courant.
+      float s = texture(uNoise, q * vec2(0.62, 0.20) + vec2(uTime * 0.013, uTime * 0.034)).r;
+      float t = texture(uNoise, q * vec2(0.85, 0.27) - vec2(uTime * 0.017, -uTime * 0.026)).r;
+      w += smoothstep(0.60, 0.72, (s + t) * 0.5) * 0.20 * smoothstep(0.1, 0.7, k);
       float foam = smoothstep(0.02, 0.12, depth + (a - 0.5) * 0.4) * (1.0 - smoothstep(0.12, 0.42, depth + (b - 0.5) * 0.5));
       w = mix(w, vec3(0.86, 0.92, 0.84), foam * 0.42);
     } else {
@@ -128,7 +133,8 @@ export class WaterLayer {
   readonly noise: BufferImageSource;
   private readonly uniforms: UniformGroup;
 
-  constructor(map: MapState, noise: Float32Array, calm: boolean) {
+  /** `along` : axe suivi par le fleuve, pour étirer les reflets dans le sens du courant. */
+  constructor(map: MapState, noise: Float32Array, calm: boolean, along: 'x' | 'y') {
     this.data = new BufferImageSource({
       resource: this.pixels, width: SIZE, height: SIZE, format: 'rgba8unorm', scaleMode: 'linear', addressMode: 'clamp-to-edge',
       alphaMode: 'no-premultiply-alpha',
@@ -144,6 +150,7 @@ export class WaterLayer {
       uTime: { value: 0, type: 'f32' },
       uCalm: { value: calm ? 1 : 0, type: 'f32' },
       uSilt: { value: 0, type: 'f32' },
+      uAcross: { value: along === 'x' ? 1 : 0, type: 'f32' },
       uGreen: { value: 0, type: 'f32' },
       uGold: { value: 0, type: 'f32' },
     });

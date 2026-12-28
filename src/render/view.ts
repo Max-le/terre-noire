@@ -16,7 +16,7 @@ import { SkyLayer } from './clouds';
 import { diorama } from './dioramas';
 import { HAZE, bakeGround, destroyGround, makeNoise } from './ground';
 import { overlayCells, type OverlayId } from './overlays';
-import { SceneryLayer } from './scenery';
+import { SceneryLayer, riverCourse } from './scenery';
 import { PeopleSheet, buildAtlas, buildingKey, menuKey, previewKey } from './sprites';
 import { WaterLayer, seasonLook } from './water';
 
@@ -140,7 +140,7 @@ export class WorldView {
     this.buildings.quiet = quiet;
     const noise = makeNoise(world.s.seed + 77);
     this.ground = bakeGround(world.s.map, noise);
-    this.water = new WaterLayer(world.s.map, noise, this.calm);
+    this.water = new WaterLayer(world.s.map, noise, this.calm, riverCourse(world.s.map).along);
     this.root.addChildAt(this.ground, 0);
     this.root.addChildAt(this.water.mesh, 1);
     if (!this.calm) {

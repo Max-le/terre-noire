@@ -11,10 +11,10 @@ import { at, eachCell, xOf, yOf } from '../sim/grid';
 import { coverage } from '../sim/queries';
 import { tick } from '../sim/sim';
 import { fertilityUnder } from '../sim/systems/flood';
-import type { GameState } from '../sim/types';
+import type { Building, GameState } from '../sim/types';
 import { World, newGame, type GameEvent } from '../sim/world';
 import { WorldView, footprint, type CellMark, type Ghost } from '../render/view';
-import { BUILDING_TEXT, REFUSAL_TEXT, n, plural } from '../text/fr';
+import { BUILDING_TEXT, HOUSE_NAMES, REFUSAL_TEXT, n, plural } from '../text/fr';
 import { showcaseWorld } from './showcase';
 import { Tutorial } from './tutorial';
 
@@ -63,6 +63,7 @@ export class Game {
   private lastFrame = 0;
   private lastUi = 0;
   private dragFrom = -1;
+  private hoverAt = 0;
   private raf = 0;
   private savedYear = 0;
   private guides: CellMark[] = [];
@@ -220,6 +221,7 @@ export class Game {
   private tickUi(now: number, w: World | null): void {
     if (now - this.lastUi < UI_PERIOD_MS) return;
     this.lastUi = now;
+    this.hoverLabel(now);
     if (w && this.selection) this.checkSelection();
     if (w && this.tutorial?.update(w)) this.onEvent({ type: 'good', tile: -1 });
     this.notify();
@@ -284,13 +286,26 @@ export class Game {
     this.tipX = sx;
     this.tipY = sy;
     const t = this.view.tileAt(sx, sy);
+    this.hoverAt = performance.now();
+    if (!this.tool && this.tip) this.setTip(null);
     if (t !== this.hover) {
       this.hover = t;
       if (this.tool) this.refreshGhost();
     } else if (this.tip) this.notifyTip();
   }
 
+  /** Souris immobile sur un bâtiment, sans outil : une étiquette dit ce que c'est. */
+  private hoverLabel(now: number): void {
+    const w = this.world;
+    if (!w || this.tool || this.tip || this.held || this.hover < 0 || now - this.hoverAt < 320) return;
+    const found = this.view.pick(this.tipX, this.tipY);
+    const b = found?.kind === 'building' ? w.get(found.id) : undefined;
+    if (!b || (this.selection?.kind === 'building' && this.selection.id === b.id)) return;
+    this.setTip(describe(b));
+  }
+
   leave(): void {
+    if (!this.tool) this.setTip(null);
     this.hover = -1;
     if (this.dragFrom < 0) this.refreshGhost();
   }
@@ -524,6 +539,17 @@ export class Game {
     this.tip = tip;
     this.notifyTip();
   }
+}
+
+/** Une ligne sur ce que fait un bâtiment en ce moment. */
+function describe(b: Building): Tip {
+  const def = BUILDINGS[b.type];
+  if (b.house) {
+    const { level, pop, sick } = b.house;
+    return { title: HOUSE_NAMES[level]!, lines: [b.burning ? 'En flammes !' : sick ? 'Maison malade' : level ? plural(pop, 'habitant', 'habitants') : 'En attente d’habitants'], tone: b.burning || sick ? 'bad' : 'ok' };
+  }
+  const lines = b.burning ? ['En flammes !'] : !b.active ? ['Suspendu'] : def.workers ? [`${b.workers} sur ${def.workers} au travail`] : [];
+  return { title: BUILDING_TEXT[b.type].name, lines, tone: b.burning ? 'bad' : b.active && b.workers < def.workers ? 'warn' : 'ok' };
 }
 
 const titleOf = (type: BuildingType, count: number): string =>

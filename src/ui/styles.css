@@ -41,6 +41,7 @@ strong { font-weight: 700; }
 /* Léger assombrissement des bords, pour ramener l'œil vers la ville. */
 #world::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 46%, transparent 58%, rgb(52 28 10 / .26)); }
 .splash { position: absolute; inset: 0; display: grid; place-items: center; font-size: 22px; color: #5f4a38; }
+.splash p { max-width: 34ch; line-height: 1.45; }
 #ui { position: fixed; inset: 0; pointer-events: none; }
 #ui > * { pointer-events: auto; }
 

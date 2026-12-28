@@ -78,8 +78,8 @@ function Year() {
   const d = dateOf(w.s.tick);
   const { flood } = w.s;
   const wet = flood.level > 80;
-  const news = flood.forecastMin > 0 && d.month >= 11 ? `Crue attendue : ${flood.forecastMin} à ${flood.forecastMax} coudées`
-    : wet ? `Fleuve à ${n(flood.level / 10)} coudées` : `${d.day} du mois ${d.month}`;
+  const news = flood.forecastMin > 0 && d.month >= 11 ? `crue de ${flood.forecastMin} à ${flood.forecastMax}`
+    : wet ? `fleuve à ${n(flood.level / 10)}` : `${d.day} du mois ${d.month}`;
   return (
     <div class="year" data-testid="date" data-date={`${d.year}-${d.month}-${d.day}`} title="L’année compte trois saisons de quatre mois. Moisson au mois 10, crue au mois 1.">
       <div class="year-text"><strong>An {d.year}, {SEASONS[d.season]}</strong><span>{news}</span></div>

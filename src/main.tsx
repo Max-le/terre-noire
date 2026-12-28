@@ -9,8 +9,12 @@ import { applyTextures } from './ui/textures';
 import './ui/styles.css';
 
 async function boot(): Promise<void> {
+  // Le jeu exige WebGL 2 : sans lui, mieux vaut le dire que d'afficher un monde à moitié vide.
+  if (!document.createElement('canvas').getContext('webgl2')) throw new Error('WebGL 2 indisponible');
   const host = document.getElementById('world')!;
-  const view = await WorldView.create(host);
+  // ?calm=0 force les effets complets, ?calm=1 le rendu allégé. Sinon, le jeu décide selon la machine.
+  const calm = new URLSearchParams(location.search).get('calm');
+  const view = await WorldView.create(host, calm === null ? {} : { calm: calm === '1' });
   const game = new Game(view);
   new ResizeObserver(() => view.resize(Math.max(1, host.clientWidth), Math.max(1, host.clientHeight))).observe(host);
   bindInput(game, {
@@ -47,6 +51,6 @@ async function boot(): Promise<void> {
 
 boot().catch((error: unknown) => {
   console.error(error);
-  document.getElementById('ui')!.innerHTML =
-    '<main class="title"><h1>Terre Noire</h1><p>Le jeu n’a pas pu démarrer : ce navigateur ne propose pas WebGL. Activez l’accélération graphique ou essayez un autre navigateur.</p></main>';
+  const ui = document.getElementById('ui')!;
+  ui.innerHTML = '<div class="splash"><p>Terre Noire n’a pas pu démarrer. Ce jeu a besoin de WebGL 2 : activez l’accélération graphique du navigateur, ou essayez une version récente de Chrome, Safari, Firefox ou Edge.</p></div>';
 });
