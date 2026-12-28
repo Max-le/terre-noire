@@ -158,13 +158,13 @@ La suite Playwright comprend une partie complète de la mission 1, de l'accueil 
 - **Son** : aucun humain ne l'a encore écouté. Les niveaux et les durées ont été mesurés, pas le plaisir.
 - **Équilibrage** : les trois missions ont été gagnées dans le navigateur par Claude, avec les commandes du
   jeu et sans plan écrit d'avance. La mission 2 a pris 5 ans et 8 mois sur 10, malgré une première année sans
-  récolte. La mission 3 a pris 5 ans sur 16 : c'était trop facile. La pyramide demande depuis plus de deux fois
+  récolte. La mission 3 a été gagnée dès l'an 5 sur 16 : trop facile. La pyramide demande depuis plus de deux fois
   plus de pierre et de travail, il faut 10 belles demeures au lieu de 6, et le délai est de 14 ans. Avec ces
   réglages, seul le joueur automatique l'a regagnée. Aucune personne n'a encore jugé la difficulté.
 - **Navigateurs** : la suite de tests tourne dans Chrome 158. WebKit (le moteur de Safari) et Firefox ont
   été essayés à la main : construire, jouer, enregistrer, recharger. Safari lui-même n'a pas été essayé.
-- **Écrans** : prévu pour un ordinateur, à partir de 1280 × 720. Pas de version pour téléphone, et pas de
-  commandes tactiles.
+- **Écrans** : prévu pour un ordinateur, confortable à partir de 1280 × 720. La barre du haut se resserre
+  jusqu'à 930 pixels de large. Pas de version pour téléphone, et pas de commandes tactiles.
 - **Clavier** : les menus se parcourent au clavier, mais placer un bâtiment demande une souris.
 - **Contenu** : trois cartes, une seule pyramide, pas de guerre, pas de fêtes de quartier, pas de mission
   aléatoire.
