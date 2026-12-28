@@ -1,4 +1,6 @@
 import { WALKERS } from '../../data/balance';
+import { CELLS } from '../grid';
+import { randInt } from '../rng';
 import type { Walker, WalkerKind } from '../types';
 import type { World } from '../world';
 import { carrierArrives, goHome } from './logistics';
@@ -60,9 +62,21 @@ function arrive(w: World, a: Walker): void {
     case 'merchant':
       return caravanArrives(w, a);
     case 'stroller':
-      return;
+      return strollOn(w, a);
     default:
       return serviceArrives(w, a);
+  }
+}
+
+/** Un passant repart vers une autre case de route, tirée au sort parmi les cases atteignables. */
+function strollOn(w: World, a: Walker): void {
+  const { road } = w.s.map;
+  w.search.run(road, [a.tile], 60);
+  for (let tries = 0; tries < 12; tries++) {
+    const t = randInt(w.s, CELLS);
+    if (!road[t] || t === a.tile || !w.search.reached(t)) continue;
+    a.path = w.search.pathTo(t).slice(1);
+    return;
   }
 }
 

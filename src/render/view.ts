@@ -102,6 +102,8 @@ export class WorldView {
       sharedTicker: false,
       powerPreference: 'high-performance',
     });
+    // L'atlas tient en deux pages. Un shader prévu pour 4 textures au lieu de 16 est bien moins lourd.
+    limitBatchTextures(app, 4);
     host.appendChild(app.canvas);
     return new WorldView(app, buildAtlas(), options);
   }
@@ -614,6 +616,11 @@ function cutout(s: Stamp, width: number, height: number): string {
   const k = Math.min((width * 2) / s.w, (height * 2) / s.h, 1);
   ctx.drawImage(s.page.canvas, s.x, s.y, s.w, s.h, width - (s.w * k) / 2, height - (s.h * k) / 2, s.w * k, s.h * k);
   return canvas.toDataURL();
+}
+
+function limitBatchTextures(app: Application, count: number): void {
+  const { limits } = app.renderer as unknown as { limits?: { maxBatchableTextures: number } };
+  if (limits && limits.maxBatchableTextures > count) limits.maxBatchableTextures = count;
 }
 
 function gpuName(app: Application): string {

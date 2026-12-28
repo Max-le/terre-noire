@@ -12,6 +12,7 @@
     "typecheck": "tsc --noEmit",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
+    "bench": "vite build && vite preview --port 4174 --open '/?bench'",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test"

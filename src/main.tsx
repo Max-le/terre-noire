@@ -16,7 +16,11 @@ async function boot(): Promise<void> {
     onCouncil: () => window.dispatchEvent(new Event('terre-noire:council')),
     blocked: () => game.held,
   });
-  render(<App game={game} />, document.getElementById('ui')!);
+  const bench = new URLSearchParams(location.search).has('bench');
+  if (bench) {
+    const { Bench } = await import('./bench/Bench');
+    render(<Bench game={game} />, document.getElementById('ui')!);
+  } else render(<App game={game} />, document.getElementById('ui')!);
   game.prefs = await readPrefs().catch(() => game.prefs);
   document.addEventListener('visibilitychange', () => document.hidden && game.autosave());
   game.run();
