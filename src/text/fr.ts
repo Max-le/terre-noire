@@ -336,6 +336,13 @@ export const OVERLAY_TEXT = {
   beauty: { name: 'Cadre de vie', low: 'laid', high: 'agréable' },
 } as const;
 
+/** Ce qui retarde la pyramide, et quoi faire. */
+export const BRAKE_TEXT = {
+  stone: 'La pierre est le frein : une autre carrière, ou de la pierre achetée aux caravanes, irait plus vite.',
+  quarry: 'La pierre est le frein : les carrières manquent de bras. Montez les chantiers dans l’ordre d’embauche, ou logez plus de monde.',
+  hands: 'Les bras sont le frein : montez les chantiers dans l’ordre d’embauche, ou logez plus de monde.',
+} as const;
+
 /** Fin de la dernière mission. */
 export const EPILOGUE = 'La pyramide se dresse au bord du désert, et votre nom est gravé à sa base. Vous avez rempli les trois missions du palais. Le fleuve, lui, montera encore l’an prochain.';
 

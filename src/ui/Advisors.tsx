@@ -7,14 +7,14 @@ import { PYRAMID_STAGES } from '../data/monument';
 import { PARTNERS, PRICES, TRADE_GOODS, type PartnerDef, type TradeGood } from '../data/trade';
 import { dateOf } from '../sim/calendar';
 import { xOf, yOf } from '../sim/grid';
-import { cityIssues, foodForecast, foodOutlook, type FoodMonth } from '../sim/queries';
+import { cityIssues, foodForecast, foodOutlook, siteOutlook, type FoodMonth } from '../sim/queries';
 import { favorGoal, feastCost, feastRefusal, piety } from '../sim/systems/favor';
 import { monthlyGrant, monthlyTaxes, monthlyUpkeep } from '../sim/systems/finance';
 import { STAGES, floodHands, siteHands, siteProgress } from '../sim/systems/monument';
 import { moraleFactors } from '../sim/systems/population';
 import { routeRefusal, warehouseStock } from '../sim/systems/trade';
 import { LEDGER_KEYS, type TradeRule } from '../sim/types';
-import { GOOD_TEXT, HOUSE_NAMES, ISSUE_TEXT, LABOR_TEXT, LEDGER_TEXT, MORALE_TEXT, NEED_TEXT, PARTNER_TEXT, REFUSAL_TEXT, n, plural } from '../text/fr';
+import { BRAKE_TEXT, GOOD_TEXT, HOUSE_NAMES, ISSUE_TEXT, LABOR_TEXT, LEDGER_TEXT, MORALE_TEXT, NEED_TEXT, PARTNER_TEXT, REFUSAL_TEXT, duration, n, plural } from '../text/fr';
 import { Icon, type IconName } from './icons';
 import { Portrait } from './Portrait';
 import { useWorld } from './hooks';
@@ -398,6 +398,7 @@ function Site() {
   const site = b.site!;
   const done = site.stage >= STAGES;
   const stage = done ? null : PYRAMID_STAGES[site.stage]!;
+  const left = siteOutlook(w, b);
   return (
     <>
       <p class="saying">{done ? '« Elle est achevée. On la verra dans mille ans. »' : siteHands(w, b) === 0 ? '« Le chantier est vide. Il me faut des bras. »' : b.stock!.stone === 0 && site.work >= (site.used / stage!.stone) * stage!.work ? '« Les équipes attendent la pierre. »' : '« Nous montons, pierre après pierre. »'}</p>
@@ -408,14 +409,17 @@ function Site() {
           <div>
             <Line label="Pierre posée à cet étage" value={`${n(site.used)} sur ${n(stage.stone)}`} />
             <Line label="Pierre en attente sur place" value={n(b.stock!.stone)} tone={b.stock!.stone === 0 ? 'warn' : ''} />
+            <Line label="Pierre encore à trouver" value={n(left.stone)} />
+            <Line label="Taillée chaque mois" value={n(left.perMonth)} tone={left.stone > 0 && left.perMonth === 0 ? 'warn' : ''} />
           </div>
           <div>
             <Line label="Bras aujourd’hui" value={n(siteHands(w, b))} />
             <Line label="Dont paysans libérés par la crue" value={n(floodHands(w))} />
+            <Line label="Fin du chantier" value={Number.isFinite(left.months) ? `dans ${duration(left.months)}` : 'jamais, à ce rythme'} tone={Number.isFinite(left.months) ? '' : 'warn'} />
           </div>
         </div>
       )}
-      <p class="note">Pendant les quatre mois de crue, six paysans sur dix rejoignent le chantier.</p>
+      <p class="note">{stage && `${BRAKE_TEXT[left.brake]} `}Pendant les quatre mois de crue, six paysans sur dix rejoignent le chantier.</p>
       <img class="site-view" src={game.view.buildingThumb(b, 460, 270)} width="460" height="270" alt="" />
     </>
   );

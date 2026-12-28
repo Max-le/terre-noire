@@ -3,6 +3,7 @@ import { FAVOR, FIRE, WALKERS } from '../data/balance';
 import { BUILDINGS, type BuildingType } from '../data/buildings';
 import { WAREHOUSE_BAY, type Good } from '../data/goods';
 import { BEAUTY_FOR_VILLA, DECAY_DAYS, HOUSE_LEVELS, HOUSE_USE_PER_MONTH, UPGRADE_DAYS, type Need } from '../data/housing';
+import { FLOOD_HANDS, PYRAMID_STAGES } from '../data/monument';
 import { DAYS_PER_MONTH, MONTH_HARVEST } from '../data/time';
 import { TRADE_GOODS } from '../data/trade';
 import { dateOf, dayOfYear, daysBetween } from './calendar';
@@ -307,6 +308,45 @@ export function foodGap(months: readonly FoodMonth[]): { empty: number; wait: nu
   // Au mois de la moisson, la suivante tombe juste au-delà des douze mois prévus.
   const wait = reaped < 0 ? months.length : reaped;
   return empty < wait ? { empty, wait } : null;
+}
+
+export interface SiteOutlook {
+  /** Pierre qui manque encore, stocks déduits, et pierre taillée chaque mois. */
+  stone: number;
+  perMonth: number;
+  /** Mois avant la fin au rythme actuel. Infinity si rien n'avance. */
+  months: number;
+  /** Ce qui retient le plus le chantier : trop peu de pierre, des carrières sans bras, ou le chantier sans bras. */
+  brake: 'stone' | 'quarry' | 'hands';
+}
+
+/** Reste à faire de la pyramide, avec la pierre et les bras d'aujourd'hui, crues comprises. */
+export function siteOutlook(w: World, b: Building): SiteOutlook {
+  const site = b.site!;
+  let stone = -site.used - b.stock!.stone - warehouseStock(w, 'stone');
+  let work = -site.work;
+  for (const s of PYRAMID_STAGES.slice(site.stage)) {
+    stone += s.stone;
+    work += s.work;
+  }
+  stone = Math.max(0, stone);
+  let perMonth = 0;
+  let farmers = 0;
+  let cutters = 0;
+  let posts = 0;
+  for (const c of w.s.buildings) {
+    if (c.type === 'quarry') {
+      perMonth += monthlyOutput(w, c);
+      cutters += c.workers;
+      posts += BUILDINGS.quarry.workers;
+    }
+    if (c.type === 'farm') farmers += c.workers;
+  }
+  // Un tiers de l'année, la crue libère une partie des paysans.
+  const hands = b.active ? b.workers + (farmers * FLOOD_HANDS) / 300 : 0;
+  const forStone = stone > 0 ? stone / perMonth : 0;
+  const forHands = work > 0 ? work / (hands * DAYS_PER_MONTH) : 0;
+  return { stone: Math.round(stone), perMonth: Math.round(perMonth), months: Math.ceil(Math.max(forStone, forHands)), brake: forStone <= forHands ? 'hands' : cutters < posts * 0.6 ? 'quarry' : 'stone' };
 }
 
 export interface Issue {

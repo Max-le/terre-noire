@@ -4,7 +4,7 @@ import { PYRAMID_STAGES } from '../src/data/monument';
 import { PARTNERS, PRICES } from '../src/data/trade';
 import { apply } from '../src/sim/commands';
 import { at } from '../src/sim/grid';
-import { cityIssues, deliveryState, foodForecast, houseReport } from '../src/sim/queries';
+import { cityIssues, deliveryState, foodForecast, houseReport, siteOutlook } from '../src/sim/queries';
 import { fingerprint, parseSave, toSaveFile } from '../src/sim/save';
 import { favorGoal } from '../src/sim/systems/favor';
 import { monthlyTaxes } from '../src/sim/systems/finance';
@@ -193,6 +193,26 @@ describe('pyramide', () => {
     months(w, 9);
     expect(site.site!.stage).toBeGreaterThanOrEqual(1);
     expect(siteHands(w, site)).toBeGreaterThan(dry);
+  });
+});
+
+describe('conseil du chantier', () => {
+  it('dit ce qui freine la pyramide : la pierre, puis les bras', () => {
+    const w = town();
+    const site = put(w, 'pyramid', 38, 30);
+    site.workers = 20;
+    expect(siteOutlook(w, site)).toMatchObject({ stone: 560, perMonth: 0, months: Infinity, brake: 'stone' });
+    const quarry = w.addBuilding('quarry', 50, 20);
+    quarry.workers = 2;
+    expect(siteOutlook(w, site).brake).toBe('quarry');
+    const store = put(w, 'warehouse', 38, 38);
+    store.stock!.stone = 200;
+    site.stock!.stone = 560;
+    const left = siteOutlook(w, site);
+    expect(left).toMatchObject({ stone: 0, brake: 'hands' });
+    expect(left.months).toBeGreaterThan(12);
+    site.site!.stage = 5;
+    expect(siteOutlook(w, site).months).toBeLessThan(6);
   });
 });
 
