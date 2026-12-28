@@ -1,0 +1,28 @@
+import { render } from 'preact';
+import { Game } from './app/game';
+import { bindInput } from './app/input';
+import { WorldView } from './render/view';
+import { App } from './ui/App';
+import './ui/styles.css';
+
+async function boot(): Promise<void> {
+  const host = document.getElementById('world')!;
+  const view = await WorldView.create(host);
+  const game = new Game(view);
+  new ResizeObserver(() => view.resize(Math.max(1, host.clientWidth), Math.max(1, host.clientHeight))).observe(host);
+  bindInput(game, {
+    onEscape: () => window.dispatchEvent(new Event('terre-noire:escape')),
+    blocked: () => game.held,
+  });
+  render(<App game={game} />, document.getElementById('ui')!);
+  game.run();
+  // Accès de mise au point. Absent de la version construite, donc des tests Playwright.
+  if (import.meta.env.DEV) Object.assign(window, { __game: game });
+  document.body.dataset.ready = '1';
+}
+
+boot().catch((error: unknown) => {
+  console.error(error);
+  document.getElementById('ui')!.innerHTML =
+    '<main class="title"><h1>Terre Noire</h1><p>Le jeu n’a pas pu démarrer : ce navigateur ne propose pas WebGL. Activez l’accélération graphique ou essayez un autre navigateur.</p></main>';
+});

@@ -1,0 +1,468 @@
+import { FARM_YIELD, MONEY } from '../data/balance';
+import { BUILDINGS, type BuildingType } from '../data/buildings';
+import type { ScenarioId } from '../data/scenarios';
+import { SPEEDS, TICK_MS } from '../data/time';
+import { apply, buildRefusal, rectTiles, roadRefusal, type Command, type Refusal, type Result } from '../sim/commands';
+import { at, eachCell, xOf, yOf } from '../sim/grid';
+import { coverage } from '../sim/queries';
+import { tick } from '../sim/sim';
+import { fertilityUnder } from '../sim/systems/flood';
+import type { GameState } from '../sim/types';
+import { World, newGame, type GameEvent } from '../sim/world';
+import { WorldView, footprint, type CellMark, type Ghost } from '../render/view';
+import { BUILDING_TEXT, REFUSAL_TEXT, n, plural } from '../text/fr';
+
+export type Tool = { kind: 'road' } | { kind: 'demolish' } | { kind: 'build'; type: BuildingType };
+
+export type Selection = { kind: 'building'; id: number } | { kind: 'walker'; id: number } | null;
+
+/** Bulle qui suit la souris pendant un placement. */
+export interface Tip {
+  title: string;
+  lines: string[];
+  tone: 'ok' | 'warn' | 'bad';
+}
+
+const COLORS = { ok: 0x8fd06a, bad: 0xe0523a, range: 0x5aa7d8, served: 0xf2c24a, picked: 0xffd86b, scar: 0xe0523a } as const;
+
+/** Au plus ce nombre de ticks par image : une machine lente ralentit le jeu au lieu de le figer. */
+const MAX_TICKS_PER_FRAME = 30;
+const UI_PERIOD_MS = 160;
+
+/** Bâtiments que l'on place en série en glissant la souris. */
+const SERIAL: ReadonlySet<BuildingType> = new Set<BuildingType>(['house', 'garden']);
+
+/** Partie en cours : horloge, outils et sélection. Fait le lien entre simulation, vue et interface. */
+export class Game {
+  world: World | null = null;
+  /** 0 : pause. Sinon l'une des trois vitesses. */
+  speed: 0 | 1 | 2 | 3 = 0;
+  tool: Tool | null = null;
+  selection: Selection = null;
+  tip: Tip | null = null;
+  tipX = 0;
+  tipY = 0;
+  hover = -1;
+  /** Vrai pendant qu'une fenêtre bloque le jeu. */
+  held = false;
+  onEvent: (e: GameEvent) => void = () => {};
+
+  private lastSpeed: 1 | 2 | 3 = 1;
+  private backlog = 0;
+  private lastFrame = 0;
+  private lastUi = 0;
+  private dragFrom = -1;
+  private raf = 0;
+  private readonly listeners = new Set<() => void>();
+  private readonly tipListeners = new Set<() => void>();
+
+  constructor(readonly view: WorldView) {}
+
+  // --- Abonnements -------------------------------------------------------------------------------
+
+  subscribe(f: () => void): () => void {
+    this.listeners.add(f);
+    return () => this.listeners.delete(f);
+  }
+
+  subscribeTip(f: () => void): () => void {
+    this.tipListeners.add(f);
+    return () => this.tipListeners.delete(f);
+  }
+
+  notify(): void {
+    for (const f of this.listeners) f();
+  }
+
+  private notifyTip(): void {
+    for (const f of this.tipListeners) f();
+  }
+
+  // --- Parties -----------------------------------------------------------------------------------
+
+  start(scenario: ScenarioId): void {
+    this.open(newGame(scenario));
+  }
+
+  open(state: GameState): void {
+    this.world = new World(state);
+    this.view.attach(this.world);
+    this.tool = null;
+    this.selection = null;
+    this.backlog = 0;
+    this.speed = 0;
+    this.setTip(null);
+    this.notify();
+  }
+
+  close(): void {
+    this.world = null;
+    this.view.detach();
+    this.tool = null;
+    this.selection = null;
+    this.notify();
+  }
+
+  // --- Horloge -----------------------------------------------------------------------------------
+
+  run(): void {
+    const loop = (now: number): void => {
+      this.raf = requestAnimationFrame(loop);
+      this.frame(now);
+    };
+    this.raf = requestAnimationFrame(loop);
+  }
+
+  stop(): void {
+    cancelAnimationFrame(this.raf);
+  }
+
+  frame(now: number): void {
+    const dt = Math.min(250, now - this.lastFrame);
+    this.lastFrame = now;
+    const w = this.world;
+    if (w && this.speed > 0 && !this.held && w.s.outcome === 'playing') {
+      this.backlog += dt * SPEEDS[(this.speed - 1) as 0 | 1 | 2];
+      let steps = 0;
+      while (this.backlog >= TICK_MS && steps < MAX_TICKS_PER_FRAME) {
+        tick(w);
+        this.backlog -= TICK_MS;
+        steps++;
+      }
+      if (steps === MAX_TICKS_PER_FRAME) this.backlog = 0;
+    }
+    if (w?.events.length) {
+      for (const e of w.events) this.react(e);
+      w.events = [];
+    }
+    this.view.frame(Math.min(1, this.backlog / TICK_MS), now, dt / 1000);
+    if (now - this.lastUi >= UI_PERIOD_MS) {
+      this.lastUi = now;
+      if (w && this.selection) this.checkSelection();
+      this.notify();
+    }
+  }
+
+  private react(e: GameEvent): void {
+    if (e.type === 'upgrade') this.view.burst(e.tile, 0xffe08a);
+    else if (e.type === 'decay') this.view.burst(e.tile, 0x8a6a52);
+    else if (e.type === 'built') this.view.burst(e.tile, 0xf2dcae, 6);
+    else if (e.type === 'demolished') this.view.burst(e.tile, 0xa98a66, 10);
+    this.onEvent(e);
+  }
+
+  setSpeed(speed: 0 | 1 | 2 | 3): void {
+    if (speed > 0) this.lastSpeed = speed as 1 | 2 | 3;
+    this.speed = speed;
+    this.notify();
+  }
+
+  togglePause(): void {
+    this.setSpeed(this.speed === 0 ? this.lastSpeed : 0);
+  }
+
+  // --- Ordres ------------------------------------------------------------------------------------
+
+  command(c: Command): Result {
+    if (!this.world) return { ok: false, reason: 'nothing' };
+    const r = apply(this.world, c);
+    if (!r.ok) this.onEvent({ type: 'warn', tile: -1 });
+    this.checkSelection();
+    this.refreshGhost();
+    this.notify();
+    return r;
+  }
+
+  setTool(tool: Tool | null): void {
+    this.tool = tool;
+    this.dragFrom = -1;
+    if (tool) this.select(null);
+    this.refreshGhost();
+    this.notify();
+  }
+
+  select(s: Selection): void {
+    this.selection = s;
+    this.view.selected = s?.kind === 'building' ? s.id : 0;
+    this.refreshGhost();
+    this.notify();
+  }
+
+  private checkSelection(): void {
+    const s = this.selection;
+    if (!s || !this.world) return;
+    const alive = s.kind === 'building' ? !!this.world.get(s.id) : this.world.s.walkers.some((a) => a.id === s.id);
+    if (!alive) this.select(null);
+  }
+
+  // --- Souris ------------------------------------------------------------------------------------
+
+  pointTo(sx: number, sy: number): void {
+    this.tipX = sx;
+    this.tipY = sy;
+    const t = this.view.tileAt(sx, sy);
+    if (t !== this.hover) {
+      this.hover = t;
+      if (this.tool) this.refreshGhost();
+    } else if (this.tip) this.notifyTip();
+  }
+
+  leave(): void {
+    this.hover = -1;
+    if (this.dragFrom < 0) this.refreshGhost();
+  }
+
+  beginDrag(): void {
+    this.dragFrom = this.hover;
+    this.refreshGhost();
+  }
+
+  cancelDrag(): void {
+    this.dragFrom = -1;
+    this.refreshGhost();
+  }
+
+  get dragging(): boolean {
+    return this.dragFrom >= 0;
+  }
+
+  /** Fin du geste : on exécute ce que l'aperçu montrait. */
+  endDrag(): void {
+    const w = this.world;
+    const from = this.dragFrom;
+    this.dragFrom = -1;
+    if (!w || !this.tool || from < 0) return;
+    const to = this.hover < 0 ? from : this.hover;
+    const tool = this.tool;
+    let result: Result = { ok: false, reason: 'nothing' };
+    if (tool.kind === 'road') result = apply(w, { type: 'road', tiles: this.roadTiles(from, to) });
+    else if (tool.kind === 'demolish') result = apply(w, { type: 'demolish', tiles: rectTiles(from, to) });
+    else {
+      for (const [x, y] of this.buildSpots(tool.type, from, to)) {
+        const r = apply(w, { type: 'build', building: tool.type, x, y });
+        if (r.ok || !result.ok) result = r;
+      }
+    }
+    if (!result.ok) this.onEvent({ type: 'warn', tile: -1 });
+    this.refreshGhost(result.ok ? undefined : result.reason);
+    this.notify();
+  }
+
+  /** Clic sans outil : sélectionne ce qui se trouve sous la souris. */
+  clickAt(sx: number, sy: number): void {
+    this.select(this.view.pick(sx, sy));
+  }
+
+  // --- Aperçus -----------------------------------------------------------------------------------
+
+  /** Route en L. Des deux coudes possibles, on garde celui qui rencontre le moins d'obstacles. */
+  private roadTiles(from: number, to: number): number[] {
+    const w = this.world!;
+    const corner = (cx: number, cy: number): number[] => {
+      const c = at(cx, cy);
+      return [...new Set([...line(from, c), ...line(c, to)])];
+    };
+    const a = corner(xOf(to), yOf(from));
+    const b = corner(xOf(from), yOf(to));
+    const blocked = (list: number[]): number => list.filter((t) => !w.s.map.road[t] && roadRefusal(w, t)).length;
+    return blocked(b) < blocked(a) ? b : a;
+  }
+
+  private buildSpots(type: BuildingType, from: number, to: number): [number, number][] {
+    const size = BUILDINGS[type].size;
+    if (!SERIAL.has(type) || from === to) return [originFor(type, to)];
+    const [x0, y0] = originFor(type, from);
+    const nx = Math.trunc((xOf(to) - x0) / size);
+    const ny = Math.trunc((yOf(to) - y0) / size);
+    const spots: [number, number][] = [];
+    for (let j = 0; j <= Math.abs(ny); j++) {
+      for (let i = 0; i <= Math.abs(nx); i++) spots.push([x0 + Math.sign(nx) * i * size, y0 + Math.sign(ny) * j * size]);
+    }
+    return spots;
+  }
+
+  refreshGhost(refused?: Refusal): void {
+    const w = this.world;
+    if (!w) return;
+    const { tool, hover } = this;
+    if (!tool) {
+      this.view.setGhost(this.selectionGhost(w));
+      this.setTip(null);
+      return;
+    }
+    if (hover < 0) {
+      this.view.setGhost(null);
+      this.setTip(null);
+      return;
+    }
+    const from = this.dragFrom >= 0 ? this.dragFrom : hover;
+    if (tool.kind === 'road') this.roadGhost(w, from, hover);
+    else if (tool.kind === 'demolish') this.demolishGhost(w, from, hover);
+    else this.buildGhost(w, tool.type, from, hover);
+    if (refused && this.tip) this.setTip({ ...this.tip, tone: 'bad', lines: [REFUSAL_TEXT[refused]] });
+  }
+
+  private roadGhost(w: World, from: number, to: number): void {
+    const tiles = this.roadTiles(from, to);
+    let cost = 0;
+    let bad: Refusal | null = null;
+    const marks: CellMark[] = tiles.map((t) => {
+      const refusal = w.s.map.road[t] ? null : roadRefusal(w, t);
+      if (refusal) bad = refusal;
+      else if (!w.s.map.road[t]) cost += MONEY.road;
+      return { t, color: refusal ? COLORS.bad : COLORS.ok, alpha: 0.62 };
+    });
+    this.view.setGhost({ sprites: [], marks });
+    const poor = cost > 0 && w.s.money - cost < MONEY.creditLimit;
+    this.setTip({
+      title: `Route · ${n(cost)} debens`,
+      lines: poor ? [REFUSAL_TEXT.money] : bad && tiles.length === 1 ? [REFUSAL_TEXT[bad]] : tiles.length === 1 ? ['Glissez pour tracer.'] : [plural(tiles.length, 'case', 'cases')],
+      tone: poor || (bad && tiles.length === 1) ? 'bad' : 'ok',
+    });
+  }
+
+  private demolishGhost(w: World, from: number, to: number): void {
+    const tiles = rectTiles(from, to);
+    const marks: CellMark[] = tiles.map((t) => ({ t, color: COLORS.scar, alpha: 0.4 }));
+    let refund = 0;
+    const seen = new Set<number>();
+    for (const t of tiles) {
+      const b = w.at(t);
+      if (!b || seen.has(b.id)) continue;
+      seen.add(b.id);
+      const recent = w.s.tick - b.born <= MONEY.regretDays * 8;
+      refund += Math.floor((BUILDINGS[b.type].cost * (recent ? 100 : MONEY.refund)) / 100);
+      eachCell(b.x, b.y, BUILDINGS[b.type].size, (c) => marks.push({ t: c, color: COLORS.scar, alpha: 0.75 }));
+    }
+    this.view.setGhost({ sprites: [], marks });
+    this.setTip({
+      title: 'Démolir',
+      lines: seen.size ? [`${plural(seen.size, 'bâtiment', 'bâtiments')}, ${n(refund)} debens rendus`] : ['Routes, bâtiments ou roseaux'],
+      tone: 'warn',
+    });
+  }
+
+  private buildGhost(w: World, type: BuildingType, from: number, to: number): void {
+    const def = BUILDINGS[type];
+    const spots = this.buildSpots(type, from, to);
+    const ghost: Ghost = { sprites: [], marks: [] };
+    let good = 0;
+    let refusal: Refusal | null = null;
+    for (const [x, y] of spots) {
+      const why = buildRefusal(w, type, x, y);
+      if (why) refusal = why;
+      else good++;
+      ghost.sprites.push({ type, x, y, ok: !why });
+      ghost.marks.push(...footprint(x, y, def.size, why ? COLORS.bad : COLORS.ok, 0.6));
+    }
+    const [x, y] = spots[spots.length - 1]!;
+    const lines: string[] = [];
+    let tone: Tip['tone'] = 'ok';
+    if (!good && refusal) {
+      lines.push(REFUSAL_TEXT[refusal]);
+      tone = 'bad';
+    } else {
+      const detail = this.placementNotes(w, type, x, y, ghost);
+      lines.push(...detail.lines);
+      if (detail.warn) tone = 'warn';
+    }
+    this.view.setGhost(ghost);
+    this.setTip({ title: `${titleOf(type, spots.length)} · ${n(def.cost * Math.max(1, good))} debens`, lines, tone });
+  }
+
+  /** Ce que le joueur doit savoir avant de poser un bâtiment ici. */
+  private placementNotes(w: World, type: BuildingType, x: number, y: number, ghost: Ghost): { lines: string[]; warn: boolean } {
+    const def = BUILDINGS[type];
+    const lines: string[] = [];
+    let warn = false;
+    if (def.needsRoad && !touchesRoad(w, x, y, def.size)) {
+      lines.push('Aucune route à côté.');
+      warn = true;
+    }
+    if (type === 'house') {
+      const dry = !w.hasWater({ type, x, y });
+      lines.push(dry ? 'Pas de puits à portée' : 'Eau à portée');
+    }
+    if (type === 'farm') {
+      let low = 99;
+      let high = 0;
+      eachCell(x, y, def.size, (t) => {
+        low = Math.min(low, w.s.map.height[t]!);
+        high = Math.max(high, w.s.map.height[t]!);
+      });
+      lines.push(`Couverte par une crue de ${high} coudées${low < high ? `, touchée dès ${low}` : ''}`);
+      lines.push(`Récolte pleine : ${n(Math.floor((FARM_YIELD * fertilityUnder(w, x, y)) / 100))} grains`);
+    }
+    if (def.radius) {
+      const r = def.radius;
+      eachCell(x - r, y - r, def.size + 2 * r, (t) => ghost.marks.push({ t, color: COLORS.range, alpha: 0.3 }));
+      const houses = w.s.buildings.filter((b) => b.house && b.x + 1 >= x - r && b.x <= x + r && b.y + 1 >= y - r && b.y <= y + r);
+      lines.push(`${plural(houses.length, 'maison', 'maisons')} à portée`);
+    }
+    if (def.range) {
+      const { roads, houses } = coverage(w, type, x, y);
+      for (const t of roads) ghost.marks.push({ t, color: COLORS.range, alpha: 0.55 });
+      for (const b of houses) ghost.marks.push(...footprint(b.x, b.y, 2, COLORS.served, 0.5));
+      if (roads.length) lines.push(`${plural(houses.length, 'maison', 'maisons')} à portée`);
+    }
+    return { lines, warn };
+  }
+
+  /** Met en valeur le bâtiment choisi et ce qu'il dessert. */
+  private selectionGhost(w: World): Ghost | null {
+    if (this.selection?.kind !== 'building') return null;
+    const b = w.get(this.selection.id);
+    if (!b) return null;
+    const def = BUILDINGS[b.type];
+    const marks: CellMark[] = [];
+    if (def.radius) {
+      const r = def.radius;
+      eachCell(b.x - r, b.y - r, def.size + 2 * r, (t) => marks.push({ t, color: COLORS.range, alpha: 0.28 }));
+    }
+    if (def.range) {
+      const { roads, houses } = coverage(w, b.type, b.x, b.y);
+      for (const t of roads) marks.push({ t, color: COLORS.range, alpha: 0.5 });
+      for (const h of houses) marks.push(...footprint(h.x, h.y, 2, COLORS.served, 0.5));
+    }
+    marks.push(...footprint(b.x, b.y, def.size, COLORS.picked, 0.75));
+    return { sprites: [], marks };
+  }
+
+  private setTip(tip: Tip | null): void {
+    this.tip = tip;
+    this.notifyTip();
+  }
+}
+
+const titleOf = (type: BuildingType, count: number): string =>
+  count > 1 ? `${BUILDING_TEXT[type].name} × ${count}` : BUILDING_TEXT[type].name;
+
+/** Le bâtiment est centré sur la case pointée. */
+function originFor(type: BuildingType, t: number): [number, number] {
+  const back = (BUILDINGS[type].size - 1) >> 1;
+  return [xOf(t) - back, yOf(t) - back];
+}
+
+function line(a: number, b: number): number[] {
+  const tiles: number[] = [];
+  let x = xOf(a);
+  let y = yOf(a);
+  const dx = Math.sign(xOf(b) - x);
+  const dy = Math.sign(yOf(b) - y);
+  tiles.push(at(x, y));
+  while (x !== xOf(b) || y !== yOf(b)) {
+    x += dx;
+    y += dy;
+    tiles.push(at(x, y));
+  }
+  return tiles;
+}
+
+function touchesRoad(w: World, x: number, y: number, size: number): boolean {
+  let found = false;
+  eachCell(x - 1, y - 1, size + 2, (t, cx, cy) => {
+    const beside = (cx >= x && cx < x + size) || (cy >= y && cy < y + size);
+    if (beside && w.s.map.road[t]) found = true;
+  });
+  return found;
+}

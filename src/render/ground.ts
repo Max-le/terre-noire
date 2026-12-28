@@ -1,0 +1,249 @@
+import { CanvasSource, Container, GlProgram, Mesh, MeshGeometry, Shader } from 'pixi.js';
+import { SIZE, at } from '../sim/grid';
+import { DESERT, REEDS, RIVER, ROCK, type MapState } from '../sim/types';
+import { makeCanvas, rgb } from './art/iso';
+import { C } from './art/palette';
+
+/** Couleur de la brume qui entoure la carte. */
+export const HAZE = '#cbb287';
+/** Largeur de la bande dessinée autour de la carte, en cases. */
+export const APRON = 9;
+
+const LEFT = -(SIZE + APRON) * 32;
+const WIDTH = (SIZE + APRON) * 64;
+const TOP = -APRON * 32;
+const HEIGHT = (SIZE + 2 * APRON) * 32;
+const CHUNK = 1024;
+
+const NOISE = 256;
+
+/** Bruit périodique de 256 sur 256, somme de plusieurs octaves. Valeurs dans [0, 1]. */
+export function makeNoise(seed: number): Float32Array {
+  const out = new Float32Array(NOISE * NOISE);
+  let h = seed >>> 0;
+  const rand = (): number => {
+    h = (Math.imul(h ^ (h >>> 15), 0x2c1b3c6d) + 0x9e3779b9) >>> 0;
+    return ((h ^ (h >>> 13)) >>> 0) / 4294967296;
+  };
+  let total = 0;
+  for (let cell = 64, amp = 1; cell >= 4; cell >>= 1, amp *= 0.55) {
+    const n = NOISE / cell;
+    const grid = Float32Array.from({ length: n * n }, rand);
+    total += amp;
+    for (let y = 0; y < NOISE; y++) {
+      const gy = Math.floor(y / cell);
+      const fy = y / cell - gy;
+      const sy = fy * fy * (3 - 2 * fy);
+      const r0 = gy * n;
+      const r1 = ((gy + 1) % n) * n;
+      for (let x = 0; x < NOISE; x++) {
+        const gx = Math.floor(x / cell);
+        const fx = x / cell - gx;
+        const sx = fx * fx * (3 - 2 * fx);
+        const gx1 = (gx + 1) % n;
+        const top = grid[r0 + gx]! * (1 - sx) + grid[r0 + gx1]! * sx;
+        const bottom = grid[r1 + gx]! * (1 - sx) + grid[r1 + gx1]! * sx;
+        out[y * NOISE + x]! += amp * (top * (1 - sy) + bottom * sy);
+      }
+    }
+  }
+  for (let i = 0; i < out.length; i++) out[i]! /= total;
+  return out;
+}
+
+/**
+ * Le sol couvre tout l'écran. Un shader qui lit une seule texture coûte bien moins cher que celui
+ * des sprites, prévu pour seize textures à la fois.
+ */
+const VERTEX = `#version 300 es
+in vec2 aPosition;
+in vec2 aUV;
+out vec2 vUV;
+uniform mat3 uProjectionMatrix;
+uniform mat3 uWorldTransformMatrix;
+uniform mat3 uTransformMatrix;
+void main() {
+  mat3 mvp = uProjectionMatrix * uWorldTransformMatrix * uTransformMatrix;
+  gl_Position = vec4((mvp * vec3(aPosition, 1.0)).xy, 0.0, 1.0);
+  vUV = aUV;
+}`;
+const FRAGMENT = `#version 300 es
+precision mediump float;
+in vec2 vUV;
+out vec4 finalColor;
+uniform sampler2D uGround;
+void main() {
+  finalColor = texture(uGround, vUV);
+}`;
+
+function groundMesh(canvas: HTMLCanvasElement, x: number, y: number): Mesh<MeshGeometry, Shader> {
+  const { width: w, height: h } = canvas;
+  const source = new CanvasSource({ resource: canvas, scaleMode: 'linear', autoGenerateMipmaps: true, mipmapFilter: 'nearest' });
+  // Recouvrement d'un demi-pixel : pas de couture visible entre deux morceaux.
+  const geometry = new MeshGeometry({
+    positions: new Float32Array([x, y, x + w + 0.5, y, x + w + 0.5, y + h + 0.5, x, y + h + 0.5]),
+    uvs: new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]),
+    indices: new Uint32Array([0, 1, 2, 0, 2, 3]),
+  });
+  return new Mesh({ geometry, shader: new Shader({ glProgram: GlProgram.from({ vertex: VERTEX, fragment: FRAGMENT, name: 'sol' }), resources: { uGround: source } }) });
+}
+
+const smooth = (a: number, b: number, v: number): number => {
+  const t = v <= a ? 0 : v >= b ? 1 : (v - a) / (b - a);
+  return t * t * (3 - 2 * t);
+};
+
+/**
+ * Peint tout le sol sec : désert, plaine, lit du fleuve, pied des rochers. Les bords sont
+ * mélangés pour effacer la grille. L'eau et la fertilité sont ajoutées par-dessus, voir water.ts.
+ */
+export function bakeGround(map: MapState, noise: Float32Array): Container {
+  const layer = new Container({ label: 'sol' });
+  // Masques agrandis d'une case de chaque côté, pour prolonger la carte au-delà des bords.
+  const S = SIZE + 2 * APRON + 2;
+  const plain = new Float32Array(S * S);
+  const wet = new Float32Array(S * S);
+  const rock = new Float32Array(S * S);
+  const high = new Float32Array(S * S);
+  for (let y = 0; y < S; y++) {
+    for (let x = 0; x < S; x++) {
+      const mx = Math.max(0, Math.min(SIZE - 1, x - APRON - 1));
+      const my = Math.max(0, Math.min(SIZE - 1, y - APRON - 1));
+      const t = at(mx, my);
+      const g = map.terrain[t]!;
+      const i = y * S + x;
+      if (g !== DESERT && g !== ROCK) plain[i] = 1;
+      if (g === RIVER) wet[i] = 1;
+      if (g === ROCK) rock[i] = 1;
+      high[i] = g === RIVER ? 0 : g === REEDS ? 0.1 : g === DESERT || g === ROCK ? 1 : (map.height[t]! - 10) / 7;
+    }
+  }
+
+  const sand = rgb(C.sand);
+  const sandLight = rgb(C.sandLight);
+  const sandDark = rgb(C.sandDark);
+  const silt = rgb(C.siltLight);
+  const grass = rgb(C.grass);
+  const rockC = rgb(C.rockDark);
+  const bed = rgb('#6d7a5e');
+  const haze = rgb(HAZE);
+
+  const lookup = (u: number, v: number): number => {
+    const x = Math.floor(u);
+    const y = Math.floor(v);
+    const fx = u - x;
+    const fy = v - y;
+    const x0 = x & 255;
+    const x1 = (x + 1) & 255;
+    const y0 = (y & 255) << 8;
+    const y1 = ((y + 1) & 255) << 8;
+    return (
+      (noise[y0 + x0]! * (1 - fx) + noise[y0 + x1]! * fx) * (1 - fy) + (noise[y1 + x0]! * (1 - fx) + noise[y1 + x1]! * fx) * fy
+    );
+  };
+
+  for (let cy = 0; cy < HEIGHT; cy += CHUNK) {
+    for (let cx = 0; cx < WIDTH; cx += CHUNK) {
+      const w = Math.min(CHUNK, WIDTH - cx);
+      const h = Math.min(CHUNK, HEIGHT - cy);
+      const [canvas, ctx] = makeCanvas(w, h);
+      const image = ctx.createImageData(w, h);
+      const px = image.data;
+      let any = false;
+      for (let y = 0; y < h; y++) {
+        const b = (TOP + cy + y + 0.5) / 32;
+        for (let x = 0; x < w; x++) {
+          const a = (LEFT + cx + x + 0.5) / 64;
+          const u = b + a;
+          const v = b - a;
+          const out = Math.max(-u, u - SIZE, -v, v - SIZE);
+          if (out > APRON) continue;
+          any = true;
+          const n1 = lookup(u * 5, v * 5);
+          const n2 = lookup(v * 13 + 40, u * 13 + 90);
+          const n3 = lookup(u * 41, v * 41);
+
+          // Lecture lissée des masques, avec un léger décalage qui casse les lignes droites.
+          const mu = u + APRON + 0.5 + (n1 - 0.5) * 1.5;
+          const mv = v + APRON + 0.5 + (n2 - 0.5) * 1.1;
+          const ix = Math.max(0, Math.min(S - 2, Math.floor(mu)));
+          const iy = Math.max(0, Math.min(S - 2, Math.floor(mv)));
+          const fx = Math.max(0, Math.min(1, mu - ix));
+          const fy = Math.max(0, Math.min(1, mv - iy));
+          const i0 = iy * S + ix;
+          const w00 = (1 - fx) * (1 - fy);
+          const w10 = fx * (1 - fy);
+          const w01 = (1 - fx) * fy;
+          const w11 = fx * fy;
+          const p = plain[i0]! * w00 + plain[i0 + 1]! * w10 + plain[i0 + S]! * w01 + plain[i0 + S + 1]! * w11;
+          const r = rock[i0]! * w00 + rock[i0 + 1]! * w10 + rock[i0 + S]! * w01 + rock[i0 + S + 1]! * w11;
+          const q = wet[i0]! * w00 + wet[i0 + 1]! * w10 + wet[i0 + S]! * w01 + wet[i0 + S + 1]! * w11;
+          const hh = high[i0]! * w00 + high[i0 + 1]! * w10 + high[i0 + S]! * w01 + high[i0 + S + 1]! * w11;
+
+          // Désert : dunes douces éclairées par la gauche, et rides de sable.
+          const slope = lookup(u * 5 + 2.4, v * 5 - 2.4) - lookup(u * 5 - 2.4, v * 5 + 2.4);
+          const ripple = Math.sin((u * 0.8 + v * 1.9) * 7 + n1 * 22) * 0.5 + 0.5;
+          let k = smooth(0.35, 0.75, n1) * 0.7 + slope * 1.6 + ripple * 0.1 + (n3 - 0.5) * 0.28;
+          k = k < 0 ? 0 : k > 1 ? 1 : k;
+          let cr = sandDark[0] + (sandLight[0] - sandDark[0]) * k;
+          let cg = sandDark[1] + (sandLight[1] - sandDark[1]) * k;
+          let cb = sandDark[2] + (sandLight[2] - sandDark[2]) * k;
+          cr = cr * 0.6 + sand[0] * 0.4;
+          cg = cg * 0.6 + sand[1] * 0.4;
+          cb = cb * 0.6 + sand[2] * 0.4;
+
+          if (r > 0) {
+            const m = smooth(0.15, 0.75, r) * 0.55;
+            cr += (rockC[0] - cr) * m;
+            cg += (rockC[1] - cg) * m;
+            cb += (rockC[2] - cb) * m;
+          }
+          if (p > 0) {
+            const m = smooth(0.32, 0.68, p + (n3 - 0.5) * 0.35);
+            // L'herbe pousse par plaques, plus dense près de l'eau.
+            const g = smooth(0.4, 0.62, n2 + (0.5 - hh) * 0.28) * 0.75;
+            const s = 0.86 + (n3 - 0.5) * 0.5 + (hh - 0.5) * 0.16;
+            const pr = (silt[0] + (grass[0] - silt[0]) * g) * s;
+            const pg = (silt[1] + (grass[1] - silt[1]) * g) * s;
+            const pb = (silt[2] + (grass[2] - silt[2]) * g) * s;
+            cr += (pr - cr) * m;
+            cg += (pg - cg) * m;
+            cb += (pb - cb) * m;
+          }
+          if (q > 0) {
+            const m = smooth(0.3, 0.7, q);
+            cr += (bed[0] - cr) * m;
+            cg += (bed[1] - cg) * m;
+            cb += (bed[2] - cb) * m;
+          }
+          // Grain fin.
+          const grain = (((x * 73 + y * 151 + ((x * y) & 63) * 37) & 31) - 15) * 0.32;
+          const fog = out <= 0 ? 0 : smooth(0, APRON, out + n1 * 2 - 1);
+          const o = (y * w + x) * 4;
+          px[o] = cr + grain + (haze[0] - cr) * fog;
+          px[o + 1] = cg + grain + (haze[1] - cg) * fog;
+          px[o + 2] = cb + grain + (haze[2] - cb) * fog;
+          px[o + 3] = 255;
+        }
+      }
+      if (!any) continue;
+      ctx.putImageData(image, 0, 0);
+      layer.addChild(groundMesh(canvas, LEFT + cx, TOP + cy));
+    }
+  }
+  return layer;
+}
+
+export function destroyGround(layer: Container): void {
+  for (const child of [...layer.children]) {
+    const mesh = child as Mesh<MeshGeometry, Shader>;
+    const { shader, geometry } = mesh;
+    const source = (shader!.resources as { uGround: CanvasSource }).uGround;
+    // Dans cet ordre : une texture ne doit plus servir à aucun shader quand on la détruit.
+    mesh.destroy();
+    shader!.destroy();
+    geometry.destroy();
+    source.destroy();
+  }
+  layer.destroy({ children: true });
+}
