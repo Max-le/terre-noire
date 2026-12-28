@@ -58,7 +58,7 @@ export function bindInput(game: Game, shortcuts: Shortcuts): () => void {
     if (mode === 'pan') game.view.camera.pan(lastX - x, lastY - y);
     lastX = x;
     lastY = y;
-    if (mode !== 'pan') game.pointTo(x, y);
+    if (mode !== 'pan' || game.bare) game.pointTo(x, y);
   }, opt);
 
   const finish = (e: PointerEvent, cancelled: boolean): void => {
@@ -166,7 +166,7 @@ export function bindInput(game: Game, shortcuts: Shortcuts): () => void {
       dy += PAN_KEYS[code]![1];
     }
     game.view.camera.pan(dx * KEY_PAN * dt, dy * KEY_PAN * dt);
-    if (game.tool) game.pointTo(lastX, lastY);
+    if (game.tool || game.bare) game.pointTo(lastX, lastY);
   };
   raf = requestAnimationFrame(pan);
 

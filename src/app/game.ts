@@ -150,6 +150,14 @@ export class Game {
     if (camera.width > 900) camera.pan(-190, 0);
   }
 
+  /** Interface masquée et souris au repos : la vue se promène lentement au-dessus de la ville. */
+  private wander(now: number, dt: number): void {
+    const idle = (now - this.hoverAt) / 1000 - 6;
+    if (!this.bare || idle < 0) return;
+    const pace = Math.min(1, idle / 5) * 16 * dt;
+    this.view.camera.pan(Math.cos(now / 11_000) * pace, Math.sin(now / 8300) * pace);
+  }
+
   /** Après une victoire : la ville continue, sans objectif. */
   keepPlaying(): void {
     this.command({ type: 'keepPlaying' });
@@ -216,6 +224,7 @@ export class Game {
       w.events = [];
     }
     this.lightSparklers(now);
+    this.wander(now, dt / 1000);
     const running = w && this.speed > 0 && !this.held && w.s.outcome === 'playing';
     // Sans partie, la vue montre la cité de l'accueil, qui vit à vitesse normale.
     if (!w) {
@@ -311,6 +320,7 @@ export class Game {
     this.setTool(null);
     this.select(null);
     this.bare = bare;
+    this.hoverAt = performance.now();
     if (bare) this.view.setOverlay('none');
     this.view.setQuiet(bare);
     this.notify();

@@ -200,7 +200,9 @@ export class WorldView {
     camera.settle(dt);
     const z = camera.zoom;
     this.root.scale.set(z);
-    this.root.position.set(Math.round(camera.width / 2 - camera.x * z), Math.round(camera.height / 2 - camera.y * z));
+    // Calé sur les pixels réels de l'écran : net partout, et deux fois plus fluide sur un écran Retina.
+    const dense = this.app.renderer.resolution;
+    this.root.position.set(Math.round((camera.width / 2 - camera.x * z) * dense) / dense, Math.round((camera.height / 2 - camera.y * z) * dense) / dense);
     this.canvas.dataset.camera = `${camera.x.toFixed(2)},${camera.y.toFixed(2)},${z.toFixed(4)}`;
     this.app.renderer.render(this.app.stage);
   }
