@@ -71,6 +71,7 @@ export function Advisors(props: { open: AdviceId; onOpen: (id: AdviceId) => void
   );
 }
 
+const capital = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 const signed = (v: number): string => (v > 0 ? `+${n(v)}` : v < 0 ? `−${n(-v)}` : '0');
 
 function Line(props: { label: ComponentChildren; value: ComponentChildren; tone?: string }) {
@@ -300,7 +301,7 @@ function Trade() {
           return (
             <li key={id}>
               <div>
-                <strong>{PARTNER_TEXT[id].name}</strong>
+                <strong>{capital(PARTNER_TEXT[id].name)}</strong>
                 <p>{PARTNER_TEXT[id].about}</p>
                 <p>Achète : {list(p.buys)}. Vend : {list(p.sells)}. Une caravane tous les {p.every} mois.</p>
               </div>
@@ -312,7 +313,7 @@ function Trade() {
       </ul>
       <h3>Consignes pour les entrepôts</h3>
       <table class="orders">
-        <thead><tr><th scope="col">Bien</th><th scope="col">En stock</th><th scope="col">Consigne</th><th scope="col">Seuil</th><th scope="col">Prix vendu, acheté</th></tr></thead>
+        <thead><tr><th scope="col">Bien</th><th scope="col">En stock</th><th scope="col">Consigne</th><th scope="col">Seuil</th><th scope="col">Vendu</th><th scope="col">Acheté</th></tr></thead>
         <tbody>{TRADE_GOODS.map((g) => <TradeRow key={g} good={g} />)}</tbody>
       </table>
     </>
@@ -349,7 +350,8 @@ function TradeRow({ good }: { good: TradeGood }) {
           </span>
         )}
       </td>
-      <td>{n(PRICES[good].export)}, {n(PRICES[good].import)}</td>
+      <td title="Debens reçus par unité vendue">{n(PRICES[good].export)}</td>
+      <td title="Debens payés par unité achetée">{n(PRICES[good].import)}</td>
     </tr>
   );
 }
@@ -389,7 +391,7 @@ function Gods() {
 // --- Chantier ------------------------------------------------------------------------------------
 
 function Site() {
-  const { w } = useWorld();
+  const { game, w } = useWorld();
   const b = w.s.buildings.find((c) => c.site);
   if (!b) return <p class="saying">« Donnez-moi un terrain sec de 7 cases de côté, près d’une route et pas trop loin de la carrière. »</p>;
   const site = b.site!;
@@ -413,6 +415,7 @@ function Site() {
         </div>
       )}
       <p class="note">Pendant les quatre mois de crue, six paysans sur dix rejoignent le chantier.</p>
+      <img class="site-view" src={game.view.buildingThumb(b, 460, 270)} width="460" height="270" alt="" />
     </>
   );
 }

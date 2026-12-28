@@ -20,6 +20,7 @@ async function boot(): Promise<void> {
   bindInput(game, {
     onEscape: () => window.dispatchEvent(new Event('terre-noire:escape')),
     onCouncil: () => window.dispatchEvent(new Event('terre-noire:council')),
+    onSave: () => window.dispatchEvent(new Event('terre-noire:save')),
     blocked: () => game.held,
   });
   applyTextures();

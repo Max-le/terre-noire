@@ -56,6 +56,7 @@ export function debtDay(w: World): void {
     return;
   }
   s.debtDays++;
+  if (!w.def.goals.length || s.freed) return;
   if (s.debtDays === 1) w.logEvery(30, 'warn', 'debt.start');
   if (s.debtDays === DAYS_PER_YEAR / 2) w.log('bad', 'debt.half');
 }

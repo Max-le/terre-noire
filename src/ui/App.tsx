@@ -14,7 +14,7 @@ import { Messages } from './Messages';
 import { Nilometer } from './Nilometer';
 import { Saves } from './Saves';
 import { Goals, MiniMap, OverlayPicker, goalText } from './SidePanel';
-import { SoundPanel } from './SoundPanel';
+import { Settings, canFullscreen, toggleFullscreen } from './Settings';
 import { Title } from './Title';
 import { TopBar } from './TopBar';
 import { GameContext, useGame } from './hooks';
@@ -34,16 +34,26 @@ function Screen() {
   const game = useGame();
   const [open, setOpen] = useState<Window>('none');
   const [advice, setAdvice] = useState<AdviceId | null>(null);
-  const start = (id: ScenarioId): void => {
+  const [loading, setLoading] = useState(false);
+  /** Peindre une carte prend un instant : on affiche un mot d'attente avant de commencer. */
+  const prepare = (act: () => void): void => {
+    setLoading(true);
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      act();
+      setLoading(false);
+    }));
+  };
+  const start = (id: ScenarioId): void => prepare(() => {
     game.start(id);
     setAdvice(null);
     setOpen(id === 'lesson' ? 'none' : 'brief');
-  };
-  const load = (state: GameState): void => {
+  });
+  const load = (state: GameState): void => prepare(() => {
     game.open(state);
     setAdvice(null);
     setOpen('none');
-  };
+  });
+  const wait = loading && <p class="loading" role="status">Le fleuve se lève…</p>;
   useEffect(() => {
     const onEscape = (): void => {
       if (advice) setAdvice(null);
@@ -55,11 +65,17 @@ function Screen() {
       game.notify();
     };
     const onCouncil = (): void => setAdvice((v) => (v ? null : 'city'));
+    const onSave = (): void => {
+      setAdvice(null);
+      setOpen('saves');
+    };
     window.addEventListener('terre-noire:escape', onEscape);
     window.addEventListener('terre-noire:council', onCouncil);
+    window.addEventListener('terre-noire:save', onSave);
     return () => {
       window.removeEventListener('terre-noire:escape', onEscape);
       window.removeEventListener('terre-noire:council', onCouncil);
+      window.removeEventListener('terre-noire:save', onSave);
     };
   }, [game, advice, open]);
   useEffect(() => {
@@ -68,10 +84,11 @@ function Screen() {
   // Le temps s'arrête pendant la lecture d'une fenêtre.
   game.held = open !== 'none' || advice !== null;
 
-  if (!game.world) return <Title onStart={start} />;
+  if (!game.world) return <><Title onStart={start} onLoad={load} />{wait}</>;
   const { s } = game.world;
   return (
     <>
+      {wait}
       <TopBar onMenu={() => setOpen('menu')} onAdvice={setAdvice} />
       <aside class="left"><BuildMenu /></aside>
       <aside class="right">
@@ -105,7 +122,8 @@ function GameMenu(props: { onClose: () => void; onSaves: () => void; onBrief: ()
         <button type="button" class="primary" data-testid="resume" onClick={props.onClose}>Reprendre</button>
         <button type="button" data-testid="menu-saves" onClick={props.onSaves}>Enregistrer, charger, exporter</button>
         <button type="button" onClick={props.onBrief}>Revoir la mission</button>
-        <SoundPanel />
+        <Settings />
+        {canFullscreen() && <button type="button" onClick={toggleFullscreen}>{document.fullscreenElement ? 'Quitter le plein écran' : 'Plein écran'}</button>}
         {sure ? (
           <div class="confirm">
             <p>{sure === 'restart' ? 'Recommencer efface la ville actuelle.' : 'La ville sera perdue si elle n’est pas enregistrée.'}</p>

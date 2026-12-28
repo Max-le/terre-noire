@@ -132,8 +132,10 @@ export interface Prefs {
   won: ScenarioId[];
   sound: number;
   music: number;
+  /** Rôle de la molette et du défilement à deux doigts. */
+  wheel: 'zoom' | 'pan';
 }
-export const DEFAULT_PREFS: Prefs = { won: [], sound: 0.7, music: 0.4 };
+export const DEFAULT_PREFS: Prefs = { won: [], sound: 0.7, music: 0.4, wheel: 'zoom' };
 
 export async function readPrefs(): Promise<Prefs> {
   const found = await run<Partial<Prefs> | undefined>(PREFS, 'readonly', (s) => s.get('prefs') as IDBRequest<Partial<Prefs> | undefined>);

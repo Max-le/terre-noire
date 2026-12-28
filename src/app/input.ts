@@ -14,6 +14,7 @@ const PAN_KEYS: Record<string, readonly [number, number]> = {
 export interface Shortcuts {
   onEscape: () => void;
   onCouncil: () => void;
+  onSave: () => void;
   /** Vrai quand une fenêtre a le clavier. */
   blocked: () => boolean;
 }
@@ -92,9 +93,12 @@ export function bindInput(game: Game, shortcuts: Shortcuts): () => void {
     if (!game.world) return;
     const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1;
     // Le pincement d'un pavé tactile arrive avec ctrlKey et de petits deltas.
-    const delta = Math.max(-240, Math.min(240, e.deltaY * unit)) * (e.ctrlKey ? 6 : 1);
     const [x, y] = local(e);
-    game.view.camera.zoomAt(Math.exp(-delta * 0.0014), x, y);
+    if (game.prefs.wheel === 'pan' && !e.ctrlKey) game.view.camera.pan(e.deltaX * unit, e.deltaY * unit);
+    else {
+      const delta = Math.max(-240, Math.min(240, e.deltaY * unit)) * (e.ctrlKey ? 6 : 1);
+      game.view.camera.zoomAt(Math.exp(-delta * 0.0014), x, y);
+    }
     game.pointTo(x, y);
   }, { ...opt, passive: false });
 
@@ -102,11 +106,20 @@ export function bindInput(game: Game, shortcuts: Shortcuts): () => void {
     const target = e.target as HTMLElement | null;
     if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
     if (e.key === 'Escape') return shortcuts.onEscape();
+    if (e.key.toLowerCase() === 's' && (e.ctrlKey || e.metaKey) && game.world) {
+      e.preventDefault();
+      return shortcuts.onSave();
+    }
     if (e.code === 'KeyC' && game.world && !e.ctrlKey && !e.metaKey && !e.altKey) return shortcuts.onCouncil();
     if (!game.world || shortcuts.blocked() || e.ctrlKey || e.metaKey || e.altKey) return;
     if (PAN_KEYS[e.code]) {
       held.add(e.code);
       e.preventDefault();
+      return;
+    }
+    if (e.key === '+' || e.key === '=' || e.key === '-') {
+      const { camera } = game.view;
+      camera.zoomAt(e.key === '-' ? 0.8 : 1.25, camera.width / 2, camera.height / 2);
       return;
     }
     if (e.repeat) return;

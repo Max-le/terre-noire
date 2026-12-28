@@ -1,4 +1,4 @@
-import { CanvasSource, Container, GlProgram, Mesh, MeshGeometry, Shader } from 'pixi.js';
+import { type BufferImageSource, CanvasSource, Container, GlProgram, Mesh, MeshGeometry, Shader } from 'pixi.js';
 import { SIZE, at } from '../sim/grid';
 import { DESERT, REEDS, RIVER, ROCK, type MapState } from '../sim/types';
 import { makeCanvas, rgb } from './art/iso';
@@ -75,8 +75,20 @@ uniform sampler2D uGround;
 void main() {
   finalColor = texture(uGround, vUV);
 }`;
+/** Même sol, avec un grain de sable à l'échelle du pixel d'écran, utile sur les écrans très denses. */
+const FINE_FRAGMENT = `#version 300 es
+precision mediump float;
+in vec2 vUV;
+out vec4 finalColor;
+uniform sampler2D uGround;
+uniform sampler2D uNoise;
+void main() {
+  vec4 c = texture(uGround, vUV);
+  float g = texture(uNoise, vUV * 9.0).r + texture(uNoise, vUV.yx * 17.0 + 0.37).r * 0.6;
+  finalColor = vec4(c.rgb * (0.915 + g * 0.106), c.a);
+}`;
 
-function groundMesh(canvas: HTMLCanvasElement, x: number, y: number): Mesh<MeshGeometry, Shader> {
+function groundMesh(canvas: HTMLCanvasElement, x: number, y: number, grain: BufferImageSource | null): Mesh<MeshGeometry, Shader> {
   const { width: w, height: h } = canvas;
   const source = new CanvasSource({ resource: canvas, scaleMode: 'linear', autoGenerateMipmaps: true, mipmapFilter: 'nearest' });
   // Recouvrement d'un demi-pixel : pas de couture visible entre deux morceaux.
@@ -85,7 +97,10 @@ function groundMesh(canvas: HTMLCanvasElement, x: number, y: number): Mesh<MeshG
     uvs: new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]),
     indices: new Uint32Array([0, 1, 2, 0, 2, 3]),
   });
-  return new Mesh({ geometry, shader: new Shader({ glProgram: GlProgram.from({ vertex: VERTEX, fragment: FRAGMENT, name: 'sol' }), resources: { uGround: source } }) });
+  const shader = grain
+    ? new Shader({ glProgram: GlProgram.from({ vertex: VERTEX, fragment: FINE_FRAGMENT, name: 'sol-fin' }), resources: { uGround: source, uNoise: grain } })
+    : new Shader({ glProgram: GlProgram.from({ vertex: VERTEX, fragment: FRAGMENT, name: 'sol' }), resources: { uGround: source } });
+  return new Mesh({ geometry, shader });
 }
 
 const smooth = (a: number, b: number, v: number): number => {
@@ -97,7 +112,7 @@ const smooth = (a: number, b: number, v: number): number => {
  * Peint tout le sol sec : désert, plaine, lit du fleuve, pied des rochers. Les bords sont
  * mélangés pour effacer la grille. L'eau et la fertilité sont ajoutées par-dessus, voir water.ts.
  */
-export function bakeGround(map: MapState, noise: Float32Array): Container {
+export function bakeGround(map: MapState, noise: Float32Array, grain: BufferImageSource | null): Container {
   const layer = new Container({ label: 'sol' });
   // Masques agrandis d'une case de chaque côté, pour prolonger la carte au-delà des bords.
   const S = SIZE + 2 * APRON + 2;
@@ -230,7 +245,7 @@ export function bakeGround(map: MapState, noise: Float32Array): Container {
       }
       if (!any) continue;
       ctx.putImageData(image, 0, 0);
-      layer.addChild(groundMesh(canvas, LEFT + cx, TOP + cy));
+      layer.addChild(groundMesh(canvas, LEFT + cx, TOP + cy, grain));
     }
   }
   return layer;

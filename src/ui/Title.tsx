@@ -1,19 +1,20 @@
 import { useEffect, useState } from 'preact/hooks';
 import { MISSIONS, SANDBOXES, type ScenarioId } from '../data/scenarios';
+import type { GameState } from '../sim/types';
 import { listCities, loadCity, type SaveSummary } from '../persistence/store';
 import { SCENARIO_TEXT, SUBTITLE, n } from '../text/fr';
 import { Dialog } from './Dialog';
 import { Logo } from './Logo';
 import { Saves } from './Saves';
-import { SoundPanel } from './SoundPanel';
+import { Settings } from './Settings';
 import { Icon } from './icons';
 import { useGame } from './hooks';
 
-export function Title({ onStart }: { onStart: (id: ScenarioId) => void }) {
+export function Title({ onStart, onLoad }: { onStart: (id: ScenarioId) => void; onLoad: (state: GameState) => void }) {
   const game = useGame();
   const [last, setLast] = useState<SaveSummary | null>(null);
   const [saves, setSaves] = useState(false);
-  const [sound, setSound] = useState(false);
+  const [settings, setSettings] = useState(false);
   useEffect(() => {
     // Sans stockage local, l'accueil fonctionne quand même : il ne propose simplement pas de reprendre.
     listCities().then((l) => setLast(l[0] ?? null)).catch(() => setLast(null));
@@ -26,7 +27,7 @@ export function Title({ onStart }: { onStart: (id: ScenarioId) => void }) {
       <p class="subtitle">{SUBTITLE}</p>
       <div class="choices">
         {last && (
-          <button type="button" class="primary" data-testid="continue" onClick={() => void loadCity(last.id).then((s) => game.open(s)).catch(() => setSaves(true))}>
+          <button type="button" class="primary" data-testid="continue" onClick={() => void loadCity(last.id).then(onLoad).catch(() => setSaves(true))}>
             <strong>Continuer</strong>
             <span>{SCENARIO_TEXT[last.scenario]?.name}, an {last.year}, {n(last.population)} habitants</span>
           </button>
@@ -56,10 +57,10 @@ export function Title({ onStart }: { onStart: (id: ScenarioId) => void }) {
       </div>
       <div class="foot">
         <button type="button" class="link" data-testid="open-saves" onClick={() => setSaves(true)}>Parties enregistrées et import</button>
-        <button type="button" class="link" onClick={() => setSound(true)}>Son</button>
+        <button type="button" class="link" onClick={() => setSettings(true)}>Réglages</button>
       </div>
-      {sound && <Dialog title="Son" onClose={() => setSound(false)}><SoundPanel /></Dialog>}
-      {saves && <Dialog title="Parties enregistrées" wide onClose={() => setSaves(false)}><Saves onLoad={(s) => game.open(s)} /></Dialog>}
+      {settings && <Dialog title="Réglages" onClose={() => setSettings(false)}><Settings /></Dialog>}
+      {saves && <Dialog title="Parties enregistrées" wide onClose={() => setSaves(false)}><Saves onLoad={onLoad} /></Dialog>}
     </main>
   );
 }

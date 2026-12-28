@@ -139,8 +139,8 @@ export class WorldView {
     this.world = world;
     this.buildings.quiet = quiet;
     const noise = makeNoise(world.s.seed + 77);
-    this.ground = bakeGround(world.s.map, noise);
     this.water = new WaterLayer(world.s.map, noise, this.calm, riverCourse(world.s.map).along);
+    this.ground = bakeGround(world.s.map, noise, this.calm ? null : this.water.noise);
     this.root.addChildAt(this.ground, 0);
     this.root.addChildAt(this.water.mesh, 1);
     if (!this.calm) {
@@ -163,8 +163,9 @@ export class WorldView {
     this.ambient.clear();
     this.buildings.clear();
     this.clouds?.destroy();
-    this.water?.destroy();
     if (this.ground) destroyGround(this.ground);
+    // En dernier : le ciel et le sol lisent la texture de bruit de l'eau.
+    this.water?.destroy();
     this.clouds = null;
     this.water = null;
     this.ground = null;
