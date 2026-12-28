@@ -3,6 +3,8 @@ import type { Good } from '../data/goods';
 import type { Need } from '../data/housing';
 import type { ScenarioId } from '../data/scenarios';
 import type { PartnerId } from '../data/trade';
+import type { LessonId } from '../data/tutorial';
+import type { LoadProblem } from '../sim/save';
 import type { Refusal } from '../sim/commands';
 import type { LedgerKey, WalkerKind } from '../sim/types';
 
@@ -235,7 +237,33 @@ export const WALKER_TEXT: Record<WalkerKind, { name: string; line: string }> = {
   stroller: { name: 'Habitant', line: 'Belle journée au bord du fleuve.' },
 };
 
+export const LESSON_TEXT: Record<LessonId, { title: string; text: string; tip?: string }> = {
+  look: { title: 'Regarder', text: 'Faites glisser la carte pour vous déplacer, puis changez le zoom avec la molette.', tip: 'Les flèches et la carte réduite marchent aussi.' },
+  houses: { title: 'Loger', text: 'Choisissez « Maison » dans Habitat et posez-en six au bord de la route royale, sur les cases claires.', tip: 'Une maison doit être à 2 cases d’une route au plus.' },
+  well: { title: 'Donner à boire', text: 'Posez un puits au milieu des maisons. La zone bleue montre celles qu’il sert.' },
+  time: { title: 'Lancer le temps', text: 'Le jeu est en pause. Appuyez sur espace, ou sur le bouton de vitesse, et regardez arriver les premières familles.', tip: 'Les touches 1, 2 et 3 changent la vitesse.' },
+  road: { title: 'Rejoindre la terre noire', text: 'Avec l’outil Route, tracez un chemin de la route royale jusqu’à la plaine sombre.', tip: 'Un clic, on glisse, on relâche.' },
+  farm: { title: 'Labourer', text: 'Dans Nourriture, posez une ferme sur la plaine, contre la route. La bulle annonce sa récolte.', tip: 'Près du fleuve, la terre reçoit du limon même par faible crue.' },
+  granary: { title: 'Garder', text: 'Posez un grenier au bord de la route. Dès qu’il ouvre, le palais vous offre un premier chargement de grain.' },
+  market: { title: 'Distribuer', text: 'Posez un marché près des maisons. Son marchand suit les routes et sert les maisons colorées.' },
+  inspect: { title: 'Comprendre', text: 'Cliquez sur une maison. Sa fiche dit ce qui la fait vivre et ce qu’il lui manque pour grandir.' },
+  grow: { title: 'Grandir', text: 'Laissez passer le temps. Avec de l’eau et de la nourriture, les huttes deviennent des maisons de briques et logent plus de monde.' },
+  advice: { title: 'Prévoir', text: 'Cliquez sur le blé dans la barre du haut. La maîtresse des greniers montre si la réserve tiendra jusqu’à la moisson.', tip: 'Le temps s’arrête pendant le conseil.' },
+  harvest: { title: 'Moissonner', text: 'La moisson arrive au mois 10. Accélérez le temps et regardez les porteurs remplir le grenier.', tip: 'Ensuite, le fleuve monte et prépare la récolte suivante.' },
+  done: { title: 'Vous savez l’essentiel', text: 'Une moisson par an, des bras pour la faire, des greniers pour la garder. Le palais vous attend pour votre première mission.' },
+};
+
+export const PROBLEM_TEXT: Record<LoadProblem, string> = {
+  notJson: 'Ce fichier est illisible. Ce n’est pas une sauvegarde de Terre Noire.',
+  notOurs: 'Ce fichier ne vient pas de Terre Noire.',
+  tooNew: 'Cette sauvegarde vient d’une version plus récente du jeu. Mettez le jeu à jour pour l’ouvrir.',
+  tooOld: 'Cette sauvegarde vient d’une version trop ancienne, que le jeu ne sait plus lire.',
+  damaged: 'Cette sauvegarde est abîmée. Exportez-la de nouveau si vous avez encore l’original.',
+  invalid: 'Cette sauvegarde contient des valeurs impossibles. Elle n’a pas été ouverte.',
+};
+
 export const SCENARIO_TEXT: Record<ScenarioId, { name: string; place: string; brief: string[] }> = {
+  lesson: { name: 'Premiers pas', place: 'Tutoriel', brief: ['Treize courtes leçons pour bâtir un premier village.'] },
   furrow: {
     name: 'Le premier sillon',
     place: 'La boucle du fleuve',

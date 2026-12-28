@@ -48,6 +48,7 @@ export function goalProgress(w: World, goal: Goal): GoalProgress {
 export function goalsDay(w: World): void {
   const { s, def } = w;
   if (s.outcome !== 'playing') return;
+  if (s.freed) return;
   if (def.goals.length && def.goals.every((g) => goalProgress(w, g).done)) return finish(w, 'won', 'won');
   if (s.debtDays >= DAYS_PER_YEAR) return finish(w, 'lost', 'lost.debt');
   if (s.stats.peak >= 30 && s.stats.population === 0 && s.walkers.every((a) => a.kind !== 'settler')) {

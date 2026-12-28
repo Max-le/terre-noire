@@ -1,7 +1,10 @@
 import { FARM_YIELD, MONEY, WALKERS } from '../data/balance';
 import { BUILDINGS, type BuildingType } from '../data/buildings';
+import { MAPS } from '../data/maps';
 import type { ScenarioId } from '../data/scenarios';
 import { SPEEDS, TICK_MS } from '../data/time';
+import { DEFAULT_PREFS, autosaveId, saveCity, writePrefs, type Prefs } from '../persistence/store';
+import { dateOf } from '../sim/calendar';
 import { apply, buildRefusal, rectTiles, roadRefusal, type Command, type Refusal, type Result } from '../sim/commands';
 import { at, eachCell, xOf, yOf } from '../sim/grid';
 import { coverage } from '../sim/queries';
@@ -11,6 +14,7 @@ import type { GameState } from '../sim/types';
 import { World, newGame, type GameEvent } from '../sim/world';
 import { WorldView, footprint, type CellMark, type Ghost } from '../render/view';
 import { BUILDING_TEXT, REFUSAL_TEXT, n, plural } from '../text/fr';
+import { Tutorial } from './tutorial';
 
 export type Tool = { kind: 'road' } | { kind: 'demolish' } | { kind: 'build'; type: BuildingType };
 
@@ -23,7 +27,7 @@ export interface Tip {
   tone: 'ok' | 'warn' | 'bad';
 }
 
-const COLORS = { ok: 0x8fd06a, bad: 0xe0523a, range: 0x5aa7d8, served: 0xf2c24a, picked: 0xffd86b, scar: 0xe0523a } as const;
+const COLORS = { guide: 0xf7e08a, ok: 0x8fd06a, bad: 0xe0523a, range: 0x5aa7d8, served: 0xf2c24a, picked: 0xffd86b, scar: 0xe0523a } as const;
 
 /** Au plus ce nombre de ticks par image : une machine lente ralentit le jeu au lieu de le figer. */
 const MAX_TICKS_PER_FRAME = 30;
@@ -45,6 +49,10 @@ export class Game {
   hover = -1;
   /** Vrai pendant qu'une fenêtre bloque le jeu. */
   held = false;
+  tutorial: Tutorial | null = null;
+  prefs: Prefs = { ...DEFAULT_PREFS };
+  /** Dernier souci d'enregistrement automatique, à montrer au joueur. */
+  saveTrouble = false;
   onEvent: (e: GameEvent) => void = () => {};
 
   private lastSpeed: 1 | 2 | 3 = 1;
@@ -53,6 +61,8 @@ export class Game {
   private lastUi = 0;
   private dragFrom = -1;
   private raf = 0;
+  private savedYear = 0;
+  private guides: CellMark[] = [];
   private readonly listeners = new Set<() => void>();
   private readonly tipListeners = new Set<() => void>();
 
@@ -91,6 +101,12 @@ export class Game {
     this.selection = null;
     this.backlog = 0;
     this.speed = 0;
+    this.guides = [];
+    this.savedYear = dateOf(state.tick).year;
+    this.view.camera.zoom = 1;
+    const [x, y] = MAPS[this.world.def.map].start;
+    this.view.camera.centerOn(x, y);
+    this.tutorial = state.scenario === 'lesson' ? new Tutorial(this) : null;
     this.setTip(null);
     this.notify();
   }
@@ -100,7 +116,36 @@ export class Game {
     this.view.detach();
     this.tool = null;
     this.selection = null;
+    this.tutorial = null;
+    this.setTip(null);
     this.notify();
+  }
+
+  /** Après une victoire : la ville continue, sans objectif. */
+  keepPlaying(): void {
+    this.command({ type: 'keepPlaying' });
+  }
+
+  setPrefs(change: Partial<Prefs>): void {
+    this.prefs = { ...this.prefs, ...change };
+    // Sans stockage local, les réglages durent le temps de la visite.
+    writePrefs(this.prefs).catch(() => {});
+    this.notify();
+  }
+
+  /** Enregistre la ville sans rien demander, à chaque nouvel an et quand l'onglet se cache. */
+  autosave(): void {
+    const w = this.world;
+    if (!w || w.s.outcome !== 'playing' || w.s.tick === w.startTick) return;
+    saveCity('Automatique', w.s, { id: autosaveId(w.s.scenario), auto: true })
+      .then(() => (this.saveTrouble = false))
+      .catch(() => (this.saveTrouble = true));
+  }
+
+  /** Cases que le tutoriel met en valeur. */
+  setGuides(spots: readonly { x: number; y: number; size: number }[]): void {
+    this.guides = spots.flatMap((s) => footprint(s.x, s.y, s.size, COLORS.guide, 0.6));
+    this.refreshGhost();
   }
 
   // --- Horloge -----------------------------------------------------------------------------------
@@ -130,6 +175,11 @@ export class Game {
         steps++;
       }
       if (steps === MAX_TICKS_PER_FRAME) this.backlog = 0;
+      const { year } = dateOf(w.s.tick);
+      if (year !== this.savedYear) {
+        this.savedYear = year;
+        this.autosave();
+      }
     }
     if (w?.events.length) {
       for (const e of w.events) this.react(e);
@@ -139,11 +189,14 @@ export class Game {
     if (now - this.lastUi >= UI_PERIOD_MS) {
       this.lastUi = now;
       if (w && this.selection) this.checkSelection();
+      if (w && this.tutorial?.update(w)) this.onEvent({ type: 'good', tile: -1 });
       this.notify();
     }
   }
 
   private react(e: GameEvent): void {
+    const scenario = this.world?.s.scenario as ScenarioId;
+    if (e.type === 'won' && !this.prefs.won.includes(scenario)) this.setPrefs({ won: [...this.prefs.won, scenario] });
     if (e.type === 'upgrade') this.view.burst(e.tile, 0xffe08a);
     else if (e.type === 'decay') this.view.burst(e.tile, 0x8a6a52);
     else if (e.type === 'built') this.view.burst(e.tile, 0xf2dcae, 6);
@@ -291,7 +344,7 @@ export class Game {
       return;
     }
     if (hover < 0) {
-      this.view.setGhost(null);
+      this.view.setGhost(this.guides.length ? { sprites: [], marks: this.guides } : null);
       this.setTip(null);
       return;
     }
@@ -312,7 +365,7 @@ export class Game {
       else if (!w.s.map.road[t]) cost += MONEY.road;
       return { t, color: refusal ? COLORS.bad : COLORS.ok, alpha: 0.62 };
     });
-    this.view.setGhost({ sprites: [], marks });
+    this.view.setGhost({ sprites: [], marks: [...this.guides, ...marks] });
     const poor = cost > 0 && w.s.money - cost < MONEY.creditLimit;
     this.setTip({
       title: `Route · ${n(cost)} debens`,
@@ -366,6 +419,7 @@ export class Game {
       lines.push(...detail.lines);
       if (detail.warn) tone = 'warn';
     }
+    ghost.marks.unshift(...this.guides);
     this.view.setGhost(ghost);
     this.setTip({ title: `${titleOf(type, spots.length)} · ${n(def.cost * Math.max(1, good))} debens`, lines, tone });
   }
@@ -413,9 +467,8 @@ export class Game {
 
   /** Met en valeur le bâtiment choisi et ce qu'il dessert. */
   private selectionGhost(w: World): Ghost | null {
-    if (this.selection?.kind !== 'building') return null;
-    const b = w.get(this.selection.id);
-    if (!b) return null;
+    const b = this.selection?.kind === 'building' ? w.get(this.selection.id) : undefined;
+    if (!b) return this.guides.length ? { sprites: [], marks: this.guides } : null;
     const def = BUILDINGS[b.type];
     const marks: CellMark[] = [];
     if (def.radius) {

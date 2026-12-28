@@ -68,6 +68,7 @@ export function newGame(scenario: ScenarioId): GameState {
     cooldowns: {},
     giftSent: false,
     debtDays: 0,
+    freed: false,
     outcome: 'playing',
     outcomeKey: '',
   };
@@ -80,6 +81,7 @@ export function newGame(scenario: ScenarioId): GameState {
 export class World {
   readonly s: GameState;
   readonly def: ScenarioDef;
+  readonly startTick = START_TICK;
   /** Identifiant du bâtiment posé sur chaque case, 0 si aucun. */
   readonly building = new Int32Array(CELLS);
   readonly search = new RoadSearch();

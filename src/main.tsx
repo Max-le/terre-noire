@@ -1,6 +1,7 @@
 import { render } from 'preact';
 import { Game } from './app/game';
 import { bindInput } from './app/input';
+import { readPrefs } from './persistence/store';
 import { WorldView } from './render/view';
 import { App } from './ui/App';
 import './ui/styles.css';
@@ -16,6 +17,8 @@ async function boot(): Promise<void> {
     blocked: () => game.held,
   });
   render(<App game={game} />, document.getElementById('ui')!);
+  game.prefs = await readPrefs().catch(() => game.prefs);
+  document.addEventListener('visibilitychange', () => document.hidden && game.autosave());
   game.run();
   // Accès de mise au point. Absent de la version construite, donc des tests Playwright.
   if (import.meta.env.DEV) Object.assign(window, { __game: game });

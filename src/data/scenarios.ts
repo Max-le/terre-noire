@@ -49,6 +49,20 @@ const free = (map: MapId, seed: number): ScenarioDef => ({
 });
 
 export const SCENARIOS = {
+  /** Tutoriel : la carte de la mission 1, sans objectif chiffré. */
+  lesson: {
+    map: 'bend',
+    seed: 500,
+    money: 2000,
+    gift: 300,
+    unlocked: FIRST,
+    maxHouse: 3,
+    flood: { mean: 14.5, spread: 2, fixed: [15, 14] },
+    hazards: false,
+    partners: [],
+    goals: [],
+    years: 0,
+  },
   furrow: {
     map: 'bend',
     seed: 1001,

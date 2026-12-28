@@ -136,6 +136,7 @@ function checkState(v: unknown): GameState {
   int(v, 'taxRate', TAX.min, TAX.max);
   checkTrade(v.trade);
   bool(v, 'giftSent');
+  bool(v, 'freed');
   oneOf(v, 'outcome', ['playing', 'won', 'lost']);
   need(typeof v.outcomeKey === 'string', 'outcomeKey');
 

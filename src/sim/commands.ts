@@ -21,6 +21,7 @@ export type Command =
   | { type: 'palace'; deal: PalaceDeal }
   | { type: 'tax'; rate: number }
   | { type: 'feast' }
+  | { type: 'keepPlaying' }
   | { type: 'route'; partner: PartnerId }
   | { type: 'trade'; good: TradeGood; rule: TradeRule };
 
@@ -35,6 +36,12 @@ const NEAR_REFUSAL = { river: 'needRiver', rock: 'needRock', reeds: 'needReeds',
 const NEAR_TERRAIN: Record<keyof typeof NEAR_REFUSAL, Terrain> = { river: RIVER, rock: ROCK, reeds: REEDS, plain: PLAIN };
 
 export function apply(w: World, c: Command): Result {
+  if (c.type === 'keepPlaying') {
+    if (w.s.outcome !== 'won') return no('nothing');
+    w.s.outcome = 'playing';
+    w.s.freed = true;
+    return { ok: true, cost: 0 };
+  }
   if (w.s.outcome !== 'playing') return no('nothing');
   switch (c.type) {
     case 'road':

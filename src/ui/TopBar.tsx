@@ -63,9 +63,9 @@ export function TopBar(props: { onMenu: () => void; onAdvice: (id: AdviceId) => 
       <Year />
       <div class="speeds" role="group" aria-label="Vitesse du jeu">
         <button type="button" class={game.speed === 0 ? 'on' : ''} aria-pressed={game.speed === 0} title="Pause (espace)" aria-label="Pause" onClick={() => game.setSpeed(0)}><Icon.pause /></button>
-        <button type="button" class={game.speed === 1 ? 'on' : ''} aria-pressed={game.speed === 1} title="Vitesse 1 (touche 1)" aria-label="Vitesse 1" onClick={() => game.setSpeed(1)}><Icon.play1 /></button>
+        <button type="button" class={game.speed === 1 ? 'on' : ''} aria-pressed={game.speed === 1}  data-testid="speed-1" title="Vitesse 1 (touche 1)" aria-label="Vitesse 1" onClick={() => game.setSpeed(1)}><Icon.play1 /></button>
         <button type="button" class={game.speed === 2 ? 'on' : ''} aria-pressed={game.speed === 2} title="Vitesse 2 (touche 2)" aria-label="Vitesse 2" onClick={() => game.setSpeed(2)}><Icon.play2 /></button>
-        <button type="button" class={game.speed === 3 ? 'on' : ''} aria-pressed={game.speed === 3} title="Vitesse 3 (touche 3)" aria-label="Vitesse 3" onClick={() => game.setSpeed(3)}><Icon.play3 /></button>
+        <button type="button" class={game.speed === 3 ? 'on' : ''} aria-pressed={game.speed === 3}  data-testid="speed-3" title="Vitesse 3 (touche 3)" aria-label="Vitesse 3" onClick={() => game.setSpeed(3)}><Icon.play3 /></button>
       </div>
       <button type="button" class="bar-button" title="Menu (Échap)" aria-label="Menu" onClick={props.onMenu}><Icon.menu /></button>
     </header>

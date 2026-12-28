@@ -29,7 +29,7 @@ export function goalText(g: Goal): string {
 
 export function Goals() {
   const { w } = useWorld();
-  if (!w.def.goals.length) return null;
+  if (!w.def.goals.length || w.s.freed) return null;
   const left = w.def.years > 0 ? w.def.years - dateOf(w.s.tick).year + 1 : 0;
   return (
     <section class="goals sheet" aria-label="Objectifs">

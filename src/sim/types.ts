@@ -222,6 +222,8 @@ export interface GameState {
   giftSent: boolean;
   /** Jours consécutifs de dette. */
   debtDays: number;
+  /** Vrai si le joueur a gagné puis choisi de continuer : plus d'objectif ni de délai. */
+  freed: boolean;
   outcome: Outcome;
   /** Clé de la raison de fin de partie. */
   outcomeKey: string;
