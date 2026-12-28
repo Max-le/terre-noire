@@ -1,10 +1,11 @@
 import { Application, Container, Sprite } from 'pixi.js';
 import { BUILDINGS, type BuildingType } from '../data/buildings';
+import type { ScenarioId } from '../data/scenarios';
 import { DAYS_PER_MONTH, TICKS_PER_DAY } from '../data/time';
 import { dateOf } from '../sim/calendar';
 import { CELLS, SIZE, at, eachCell, inMap, xOf, yOf } from '../sim/grid';
 import { paceOf } from '../sim/systems/walkers';
-import { ROYAL_ROAD, type Building, type Walker } from '../sim/types';
+import { RIVER, ROYAL_ROAD, type Building, type Walker } from '../sim/types';
 import type { World } from '../sim/world';
 import { Ambient } from './ambient';
 import { WALK_FRAMES } from './art/people';
@@ -12,6 +13,7 @@ import type { Atlas, Stamp } from './atlas';
 import { BuildingLayer } from './buildingLayer';
 import { Camera } from './camera';
 import { SkyLayer } from './clouds';
+import { diorama } from './dioramas';
 import { HAZE, bakeGround, destroyGround, makeNoise } from './ground';
 import { overlayCells, type OverlayId } from './overlays';
 import { SceneryLayer } from './scenery';
@@ -131,10 +133,11 @@ export class WorldView {
 
   // --- Cycle de vie ------------------------------------------------------------------------------
 
-  /** Affiche une nouvelle ville. */
-  attach(world: World): void {
+  /** Affiche une nouvelle ville. `quiet` : simple décor, sans alertes. */
+  attach(world: World, quiet = false): void {
     this.detach();
     this.world = world;
+    this.buildings.quiet = quiet;
     const noise = makeNoise(world.s.seed + 77);
     this.ground = bakeGround(world.s.map, noise);
     this.water = new WaterLayer(world.s.map, noise, this.calm);
@@ -432,6 +435,11 @@ export class WorldView {
     return this.world ? this.picture(buildingKey(this.world, b), width, height) : '';
   }
 
+  /** Scène composée pour un ordre de mission ou une fin de partie. */
+  diorama(name: ScenarioId | 'won' | 'lost', width: number, height: number): string {
+    return diorama(this.atlas, name, width, height);
+  }
+
   /** Image d'un dessin de l'atlas, centrée dans un cadre. */
   picture(key: string, width: number, height: number): string {
     return cutout(this.atlas.get(key), width, height);
@@ -476,6 +484,21 @@ export class WorldView {
       this.sparks[n++] = p;
     }
     this.sparks.length = n;
+  }
+
+  /** Part du fleuve autour du centre de l'écran, de 0 à 1. Sert à l'ambiance sonore. */
+  waterNearness(): number {
+    if (!this.world) return 0;
+    const [u, v] = this.camera.cellAt(this.camera.width / 2, this.camera.height / 2);
+    const { terrain, height } = this.world.s.map;
+    const level = this.world.s.flood.level / 10;
+    let wet = 0;
+    let n = 0;
+    eachCell(Math.floor(u) - 7, Math.floor(v) - 7, 15, (t) => {
+      n++;
+      if (terrain[t] === RIVER || (level > 8 && height[t]! > 0 && height[t]! <= level)) wet++;
+    });
+    return n ? Math.min(1, (wet / n) * 2.2) : 0;
   }
 
   /** Objets actuellement affichés, pour les mesures. */

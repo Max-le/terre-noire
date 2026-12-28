@@ -80,6 +80,10 @@ export function bindInput(game: Game, shortcuts: Shortcuts): () => void {
   };
   canvas.addEventListener('pointerup', (e) => finish(e, false), opt);
   canvas.addEventListener('pointercancel', (e) => finish(e, true), opt);
+  const showTool = (): void => {
+    canvas.dataset.tool = game.tool?.kind ?? 'none';
+  };
+  const unsubscribe = game.subscribe(showTool);
   canvas.addEventListener('pointerleave', () => mode === 'none' && game.leave(), opt);
   canvas.addEventListener('contextmenu', (e) => e.preventDefault(), opt);
 
@@ -152,6 +156,7 @@ export function bindInput(game: Game, shortcuts: Shortcuts): () => void {
 
   return () => {
     off.abort();
+    unsubscribe();
     cancelAnimationFrame(raf);
   };
 }

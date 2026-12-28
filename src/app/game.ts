@@ -1,5 +1,6 @@
 import { FARM_YIELD, MONEY, WALKERS } from '../data/balance';
 import { BUILDINGS, type BuildingType } from '../data/buildings';
+import type { Cue } from '../audio/sound';
 import { MAPS } from '../data/maps';
 import type { ScenarioId } from '../data/scenarios';
 import { SPEEDS, TICK_MS } from '../data/time';
@@ -14,6 +15,7 @@ import type { GameState } from '../sim/types';
 import { World, newGame, type GameEvent } from '../sim/world';
 import { WorldView, footprint, type CellMark, type Ghost } from '../render/view';
 import { BUILDING_TEXT, REFUSAL_TEXT, n, plural } from '../text/fr';
+import { showcaseWorld } from './showcase';
 import { Tutorial } from './tutorial';
 
 export type Tool = { kind: 'road' } | { kind: 'demolish' } | { kind: 'build'; type: BuildingType };
@@ -51,9 +53,10 @@ export class Game {
   held = false;
   tutorial: Tutorial | null = null;
   prefs: Prefs = { ...DEFAULT_PREFS };
+  onPrefs: (p: Prefs) => void = () => {};
   /** Dernier souci d'enregistrement automatique, à montrer au joueur. */
   saveTrouble = false;
-  onEvent: (e: GameEvent) => void = () => {};
+  onEvent: (e: { type: Cue; tile: number }) => void = () => {};
 
   private lastSpeed: 1 | 2 | 3 = 1;
   private backlog = 0;
@@ -113,12 +116,27 @@ export class Game {
 
   close(): void {
     this.world = null;
-    this.view.detach();
     this.tool = null;
     this.selection = null;
     this.tutorial = null;
     this.setTip(null);
+    this.showTitleScene();
     this.notify();
+  }
+
+  /** Une belle cité derrière l'accueil. Elle bouge, mais rien n'y est simulé. */
+  showTitleScene(): void {
+    this.view.attach(showcaseWorld(), true);
+    this.view.camera.zoom = 1.1;
+  }
+
+  /** Lente dérive de la caméra au-dessus de la cité de l'accueil. */
+  private driftCamera(now: number): void {
+    const { camera } = this.view;
+    const t = now / 1000;
+    camera.centerOn(33 + Math.sin(t / 34) * 4.5, 31.5 + Math.cos(t / 47) * 5);
+    // Le menu occupe la gauche : le sujet se décale vers la droite.
+    if (camera.width > 900) camera.pan(-190, 0);
   }
 
   /** Après une victoire : la ville continue, sans objectif. */
@@ -128,6 +146,7 @@ export class Game {
 
   setPrefs(change: Partial<Prefs>): void {
     this.prefs = { ...this.prefs, ...change };
+    this.onPrefs(this.prefs);
     // Sans stockage local, les réglages durent le temps de la visite.
     writePrefs(this.prefs).catch(() => {});
     this.notify();
@@ -186,13 +205,24 @@ export class Game {
       w.events = [];
     }
     const running = w && this.speed > 0 && !this.held && w.s.outcome === 'playing';
-    this.view.frame(Math.min(1, this.backlog / TICK_MS), now, dt / 1000, running ? SPEEDS[(this.speed - 1) as 0 | 1 | 2] : 0);
-    if (now - this.lastUi >= UI_PERIOD_MS) {
-      this.lastUi = now;
-      if (w && this.selection) this.checkSelection();
-      if (w && this.tutorial?.update(w)) this.onEvent({ type: 'good', tile: -1 });
-      this.notify();
+    // Sans partie, la vue montre la cité de l'accueil, qui vit à vitesse normale.
+    if (!w) {
+      this.driftCamera(now);
+      this.view.frame(0, now, dt / 1000, 1);
+      this.tickUi(now, w);
+      return;
     }
+    this.view.frame(Math.min(1, this.backlog / TICK_MS), now, dt / 1000, running ? SPEEDS[(this.speed - 1) as 0 | 1 | 2] : 0);
+    this.tickUi(now, w);
+  }
+
+  /** Rafraîchit l'interface quelques fois par seconde. */
+  private tickUi(now: number, w: World | null): void {
+    if (now - this.lastUi < UI_PERIOD_MS) return;
+    this.lastUi = now;
+    if (w && this.selection) this.checkSelection();
+    if (w && this.tutorial?.update(w)) this.onEvent({ type: 'good', tile: -1 });
+    this.notify();
   }
 
   private react(e: GameEvent): void {
@@ -288,7 +318,13 @@ export class Game {
     const to = this.hover < 0 ? from : this.hover;
     const tool = this.tool;
     let result: Result = { ok: false, reason: 'nothing' };
-    if (tool.kind === 'road') result = apply(w, { type: 'road', tiles: this.roadTiles(from, to) });
+    if (tool.kind === 'road') {
+      result = apply(w, { type: 'road', tiles: this.roadTiles(from, to) });
+      if (result.ok) {
+        w.events = w.events.filter((e) => e.type !== 'built');
+        this.onEvent({ type: 'road', tile: to });
+      }
+    }
     else if (tool.kind === 'demolish') result = apply(w, { type: 'demolish', tiles: rectTiles(from, to) });
     else {
       for (const [x, y] of this.buildSpots(tool.type, from, to)) {

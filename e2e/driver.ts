@@ -48,7 +48,7 @@ export class Driver {
     if (spots.every((s) => s.free)) return spots;
     const u = cells.reduce((s, c) => s + c[0], 0) / cells.length;
     const v = cells.reduce((s, c) => s + c[1], 0) / cells.length;
-    const box = (await this.page.locator('.minimap').boundingBox())!;
+    const box = (await this.page.locator('.map-window').boundingBox())!;
     await this.page.mouse.click(box.x + (((u - v) / 64 + 1) / 2) * box.width, box.y + ((u + v) / 128) * box.height);
     await this.settle();
     spots = await this.locate(cells);

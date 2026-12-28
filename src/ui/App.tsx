@@ -2,15 +2,18 @@ import { useContext, useEffect, useState } from 'preact/hooks';
 import type { Game } from '../app/game';
 import { MISSIONS, type ScenarioId } from '../data/scenarios';
 import type { GameState } from '../sim/types';
-import { OUTCOME_TEXT, SCENARIO_TEXT, plural } from '../text/fr';
+import { dateOf } from '../sim/calendar';
+import { OUTCOME_TEXT, SCENARIO_TEXT, n, plural } from '../text/fr';
 import { Advisors, type AdviceId } from './Advisors';
 import { BuildMenu } from './BuildMenu';
 import { Dialog } from './Dialog';
 import { InfoPanel } from './InfoPanel';
 import { Lesson } from './Lesson';
 import { Messages } from './Messages';
+import { Nilometer } from './Nilometer';
 import { Saves } from './Saves';
 import { Goals, MiniMap, OverlayPicker, goalText } from './SidePanel';
+import { SoundPanel } from './SoundPanel';
 import { Title } from './Title';
 import { TopBar } from './TopBar';
 import { GameContext, useGame } from './hooks';
@@ -73,7 +76,7 @@ function Screen() {
       <aside class="right">
         {game.selection ? <InfoPanel /> : game.tutorial ? null : <Goals />}
         {game.tutorial && !game.selection && <Lesson onMission={() => start('furrow')} />}
-        <div class="bottom"><OverlayPicker /><MiniMap /></div>
+        <div class="bottom"><Nilometer /><OverlayPicker /><MiniMap /></div>
       </aside>
       <Messages />
       <TipBubble />
@@ -100,6 +103,7 @@ function GameMenu(props: { onClose: () => void; onSaves: () => void; onBrief: ()
         <button type="button" class="primary" data-testid="resume" onClick={props.onClose}>Reprendre</button>
         <button type="button" data-testid="menu-saves" onClick={props.onSaves}>Enregistrer, charger, exporter</button>
         <button type="button" onClick={props.onBrief}>Revoir la mission</button>
+        <SoundPanel />
         {sure ? (
           <div class="confirm">
             <p>{sure === 'restart' ? 'Recommencer efface la ville actuelle.' : 'La ville sera perdue si elle n’est pas enregistrée.'}</p>
@@ -124,7 +128,7 @@ function Brief({ onClose }: { onClose: () => void }) {
   const text = SCENARIO_TEXT[w.s.scenario as ScenarioId];
   const { goals, years } = w.def;
   return (
-    <Dialog title={text.name} wide onClose={onClose} testId="brief">
+    <Dialog title={text.name} wide onClose={onClose} testId="brief" banner={game.view.diorama(w.s.scenario as ScenarioId, 640, 190)}>
       {text.brief.map((p) => <p key={p} class="prose">{p}</p>)}
       {goals.length > 0 && (
         <div class="columns">
@@ -154,10 +158,16 @@ function Ending({ onStart }: { onStart: (id: ScenarioId) => void }) {
   const won = s.outcome === 'won';
   const at = MISSIONS.indexOf(s.scenario as (typeof MISSIONS)[number]);
   const next = won ? MISSIONS[at + 1] : undefined;
+  const { year } = dateOf(s.tick);
   return (
-    <Dialog title={text.title} testId="ending">
+    <Dialog title={text.title} testId="ending" wide banner={game.view.diorama(won ? 'won' : 'lost', 640, 220)} mood={won ? 'won' : 'lost'}>
       <p class="prose" data-testid="outcome" data-outcome={s.outcome}>{text.text}</p>
-      <p class="note">Population la plus haute : {plural(s.stats.peak, 'habitant', 'habitants')}.</p>
+      <dl class="tally">
+        <div><dt>Durée</dt><dd>{plural(year, 'an', 'ans')}</dd></div>
+        <div><dt>Habitants au plus fort</dt><dd>{n(s.stats.peak)}</dd></div>
+        <div><dt>Trésor</dt><dd>{n(s.money)} debens</dd></div>
+        <div><dt>Dernière moisson</dt><dd>{n(s.stats.lastHarvest)} grains</dd></div>
+      </dl>
       <div class="stack">
         {next && <button type="button" class="primary" data-testid="next-mission" onClick={() => onStart(next)}>Mission suivante : {SCENARIO_TEXT[next].name}</button>}
         <button type="button" class={next ? '' : 'primary'} onClick={() => onStart(s.scenario as ScenarioId)}>Rejouer</button>

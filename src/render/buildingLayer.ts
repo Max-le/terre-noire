@@ -55,6 +55,8 @@ export class BuildingLayer {
   private readonly puffs: Puff[] = [];
   private motions: Motion[] = [];
   private smokeClock = 0;
+  /** Vrai pour la cité de l'accueil : pas de pastilles d'alerte. */
+  quiet = false;
 
   constructor(
     private readonly atlas: Atlas,
@@ -175,7 +177,7 @@ export class BuildingLayer {
   }
 
   private syncSign(w: World, b: Building, v: View): void {
-    const name = signOf(w, b);
+    const name = this.quiet ? '' : signOf(w, b);
     if (name === v.signKey) return;
     v.signKey = name;
     v.sign?.destroy();

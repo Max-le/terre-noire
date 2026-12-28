@@ -109,9 +109,11 @@ export function MiniMap() {
     moveCamera(game, (e.clientX - box.left) / box.width, (e.clientY - box.top) / box.height);
   };
   return (
-    <section class="minimap sheet" aria-label="Carte réduite" onPointerDown={go} onPointerMove={go}>
-      <canvas ref={ref} width={SIZE} height={SIZE} />
-      <Frame game={game} />
+    <section class="minimap sheet" aria-label="Carte réduite">
+      <div class="map-window" onPointerDown={go} onPointerMove={go}>
+        <canvas ref={ref} width={SIZE} height={SIZE} />
+        <Frame game={game} />
+      </div>
     </section>
   );
 }

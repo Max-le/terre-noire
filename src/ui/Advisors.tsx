@@ -16,6 +16,7 @@ import { routeRefusal, warehouseStock } from '../sim/systems/trade';
 import { LEDGER_KEYS, type TradeRule } from '../sim/types';
 import { GOOD_TEXT, HOUSE_NAMES, ISSUE_TEXT, LABOR_TEXT, LEDGER_TEXT, MORALE_TEXT, PARTNER_TEXT, REFUSAL_TEXT, n, plural } from '../text/fr';
 import { Icon, type IconName } from './icons';
+import { Portrait } from './Portrait';
 import { useWorld } from './hooks';
 
 export const ADVICE = ['city', 'food', 'work', 'money', 'trade', 'gods', 'site'] as const;
@@ -53,6 +54,7 @@ export function Advisors(props: { open: AdviceId; onOpen: (id: AdviceId) => void
         </nav>
         <div class="advice">
           <header>
+            <Portrait who={id} />
             <h2>{TABS[id].who}</h2>
             <button type="button" class="icon-button" aria-label="Fermer" title="Fermer (Échap)" onClick={props.onClose}><Icon.close /></button>
           </header>
@@ -83,10 +85,12 @@ function City({ onClose }: { onClose: () => void }) {
   const levels = HOUSE_LEVELS.map((_, l) => w.s.buildings.filter((b) => b.house && b.house.level === l).length);
   const most = Math.max(1, ...levels);
   return (
+    <>
+    <p class="saying">{issues.some((i) => i.kind === 'bad') ? '« Il y a urgence. Regardez d’abord le haut de cette liste. »' : issues.length ? '« Rien de grave, mais ces points méritent un œil. »' : '« La ville respire. Que bâtissons-nous ? »'}</p>
     <div class="columns">
       <div>
         <h3>À surveiller</h3>
-        {issues.length === 0 && <p class="calm"><Icon.check />Rien ne presse. C’est le moment de voir plus grand.</p>}
+        {issues.length === 0 && <p class="calm"><Icon.check />Aucun souci en cours.</p>}
         <ul class="issues">
           {issues.map((i) => {
             const body = <><Icon.alert /><span>{ISSUE_TEXT[i.key]!(i.params)}</span></>;
@@ -111,6 +115,7 @@ function City({ onClose }: { onClose: () => void }) {
         </div>
       </div>
     </div>
+    </>
   );
 }
 
@@ -161,6 +166,8 @@ function ReserveChart({ months, capacity }: { months: FoodMonth[]; capacity: num
   const step = W / months.length;
   const h = (v: number): number => ((base - top) * v) / most;
   const firstEmpty = months.findIndex((m) => m.missing > 0);
+  // L'étiquette de capacité se range du côté opposé à la moisson.
+  const early = months.findIndex((m) => m.harvest > 0) < 6;
   const shown = over >= 0 ? months[over]! : null;
   return (
     <figure class="chart">
@@ -169,7 +176,7 @@ function ReserveChart({ months, capacity }: { months: FoodMonth[]; capacity: num
         {capacity > 0 && (
           <>
             <line x1="0" x2={W} y1={base - h(capacity)} y2={base - h(capacity)} class="limit" />
-            <text x="2" y={base - h(capacity) - 5}>place dans les greniers : {n(capacity)}</text>
+            <text x={early ? W - 2 : 2} text-anchor={early ? 'end' : 'start'} y={base - h(capacity) - 5}>place dans les greniers : {n(capacity)}</text>
           </>
         )}
         {months.map((m, i) => {

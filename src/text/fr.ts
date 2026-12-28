@@ -15,7 +15,6 @@ const number = new Intl.NumberFormat('fr-FR');
 export const n = (v: number | string): string => (typeof v === 'number' ? number.format(v) : v);
 export const plural = (v: number, one: string, many: string): string => `${n(v)} ${Math.abs(v) < 2 ? one : many}`;
 
-export const TITLE = 'Terre Noire';
 export const SUBTITLE = 'Bâtir une cité au rythme du Nil';
 
 export const SEASONS = { flood: 'Crue', sowing: 'Semailles', harvest: 'Moisson' } as const;
