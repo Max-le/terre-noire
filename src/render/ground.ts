@@ -108,8 +108,12 @@ const smooth = (a: number, b: number, v: number): number => {
   return t * t * (3 - 2 * t);
 };
 
-/** Échantillons de dune par case. Assez pour des crêtes douces, bien moins que de pixels. */
-const DUNE_STEP = 8;
+/** Échantillons par case pour tout ce qui varie lentement : teintes, pentes, dunes. Bien moins que de pixels. */
+const GRID = 8;
+
+/** Sinus précalculé, lu une fois par pixel pour les rides du sable. */
+const WAVE = Float32Array.from({ length: 1024 }, (_, i) => Math.sin((i / 1024) * Math.PI * 2));
+const WAVE_PER_RADIAN = 1024 / (Math.PI * 2);
 
 /** Distance de chaque point de la grille au point marqué le plus proche, en cases (deux passes). */
 function distanceTo(mask: Float32Array, S: number): Float32Array {
@@ -133,14 +137,14 @@ function distanceTo(mask: Float32Array, S: number): Float32Array {
  * droite de l'écran, la lumière vient de la gauche. Rien près du fleuve ni au pied des falaises.
  */
 function duneField(plain: Float32Array, rock: Float32Array, S: number, lookup: (u: number, v: number) => number): Float32Array {
-  const G = S * DUNE_STEP;
+  const G = S * GRID;
   const field = new Float32Array(G * G);
   const water = distanceTo(plain, S);
   const cliff = distanceTo(rock, S);
   for (let j = 0; j < G; j++) {
-    const v = j / DUNE_STEP;
+    const v = j / GRID;
     for (let i = 0; i < G; i++) {
-      const u = i / DUNE_STEP;
+      const u = i / GRID;
       const c = Math.min(S - 1, Math.round(v)) * S + Math.min(S - 1, Math.round(u));
       const far = smooth(2.5, 8, water[c]!) * smooth(0.8, 3, cliff[c]!);
       if (far <= 0) continue;
@@ -208,18 +212,27 @@ export function bakeGround(map: MapState, noise: Float32Array, grain: BufferImag
     );
   };
 
+  // Ce qui varie lentement se calcule sur une grille lâche, puis se lit d'un coup pour chaque pixel.
+  const G = S * GRID;
   const dunes = duneField(plain, rock, S, lookup);
-  const G = S * DUNE_STEP;
-  const duneAt = (u: number, v: number): number => {
-    const x = Math.max(0, Math.min(G - 2, (u + APRON + 0.5) * DUNE_STEP));
-    const y = Math.max(0, Math.min(G - 2, (v + APRON + 0.5) * DUNE_STEP));
-    const xi = x | 0;
-    const yi = y | 0;
-    const fx = x - xi;
-    const fy = y - yi;
-    const i = yi * G + xi;
-    return (dunes[i]! * (1 - fx) + dunes[i + 1]! * fx) * (1 - fy) + (dunes[i + G]! * (1 - fx) + dunes[i + G + 1]! * fx) * fy;
-  };
+  const tone = new Float32Array(G * G);
+  const patch = new Float32Array(G * G);
+  const tilt = new Float32Array(G * G);
+  for (let j = 0, k = 0; j < G; j++) {
+    const v = j / GRID - APRON - 0.5;
+    for (let i = 0; i < G; i++, k++) {
+      const u = i / GRID - APRON - 0.5;
+      tone[k] = lookup(u * 5, v * 5);
+      patch[k] = lookup(v * 13 + 40, u * 13 + 90);
+      tilt[k] = lookup(u * 5 + 2.4, v * 5 - 2.4) - lookup(u * 5 - 2.4, v * 5 + 2.4);
+    }
+  }
+  // Vrai si les quatre coins d'une case du masque sont du désert nu : le cas le plus courant, et le plus rapide.
+  const bare = new Uint8Array(S * S);
+  for (let y = 0; y < S - 1; y++) for (let x = 0; x < S - 1; x++) {
+    const i = y * S + x;
+    bare[i] = [i, i + 1, i + S, i + S + 1].every((c) => !plain[c] && !rock[c] && !wet[c]) ? 1 : 0;
+  }
 
   // Purement décoratif : le hasard du navigateur convient.
   const speck = Float32Array.from({ length: 65536 }, () => (Math.random() + Math.random() - 1) * 7);
@@ -242,8 +255,22 @@ export function bakeGround(map: MapState, noise: Float32Array, grain: BufferImag
           const out = Math.max(-u, u - SIZE, -v, v - SIZE);
           if (out > APRON) continue;
           any = true;
-          const n1 = lookup(u * 5, v * 5);
-          const n2 = lookup(v * 13 + 40, u * 13 + 90);
+          const gx = (u + APRON + 0.5) * GRID;
+          const gy = (v + APRON + 0.5) * GRID;
+          const xi = gx <= 0 ? 0 : gx >= G - 2 ? G - 2 : gx | 0;
+          const yi = gy <= 0 ? 0 : gy >= G - 2 ? G - 2 : gy | 0;
+          const ax = gx - xi;
+          const ay = gy - yi;
+          const g00 = yi * G + xi;
+          const g01 = g00 + G;
+          const k00 = (1 - ax) * (1 - ay);
+          const k10 = ax * (1 - ay);
+          const k01 = (1 - ax) * ay;
+          const k11 = ax * ay;
+          const n1 = tone[g00]! * k00 + tone[g00 + 1]! * k10 + tone[g01]! * k01 + tone[g01 + 1]! * k11;
+          const n2 = patch[g00]! * k00 + patch[g00 + 1]! * k10 + patch[g01]! * k01 + patch[g01 + 1]! * k11;
+          const slope = tilt[g00]! * k00 + tilt[g00 + 1]! * k10 + tilt[g01]! * k01 + tilt[g01 + 1]! * k11;
+          const dune = dunes[g00]! * k00 + dunes[g00 + 1]! * k10 + dunes[g01]! * k01 + dunes[g01 + 1]! * k11;
           const n3 = lookup(u * 41, v * 41);
 
           // Lecture lissée des masques, avec un léger décalage qui casse les lignes droites.
@@ -254,18 +281,23 @@ export function bakeGround(map: MapState, noise: Float32Array, grain: BufferImag
           const fx = Math.max(0, Math.min(1, mu - ix));
           const fy = Math.max(0, Math.min(1, mv - iy));
           const i0 = iy * S + ix;
-          const w00 = (1 - fx) * (1 - fy);
-          const w10 = fx * (1 - fy);
-          const w01 = (1 - fx) * fy;
-          const w11 = fx * fy;
-          const p = plain[i0]! * w00 + plain[i0 + 1]! * w10 + plain[i0 + S]! * w01 + plain[i0 + S + 1]! * w11;
-          const r = rock[i0]! * w00 + rock[i0 + 1]! * w10 + rock[i0 + S]! * w01 + rock[i0 + S + 1]! * w11;
-          const q = wet[i0]! * w00 + wet[i0 + 1]! * w10 + wet[i0 + S]! * w01 + wet[i0 + S + 1]! * w11;
-          const hh = high[i0]! * w00 + high[i0 + 1]! * w10 + high[i0 + S]! * w01 + high[i0 + S + 1]! * w11;
+          let p = 0;
+          let r = 0;
+          let q = 0;
+          let hh = 1;
+          if (!bare[i0]) {
+            const w00 = (1 - fx) * (1 - fy);
+            const w10 = fx * (1 - fy);
+            const w01 = (1 - fx) * fy;
+            const w11 = fx * fy;
+            p = plain[i0]! * w00 + plain[i0 + 1]! * w10 + plain[i0 + S]! * w01 + plain[i0 + S + 1]! * w11;
+            r = rock[i0]! * w00 + rock[i0 + 1]! * w10 + rock[i0 + S]! * w01 + rock[i0 + S + 1]! * w11;
+            q = wet[i0]! * w00 + wet[i0 + 1]! * w10 + wet[i0 + S]! * w01 + wet[i0 + S + 1]! * w11;
+            hh = high[i0]! * w00 + high[i0 + 1]! * w10 + high[i0 + S]! * w01 + high[i0 + S + 1]! * w11;
+          }
 
-          // Désert : dunes douces éclairées par la gauche, et rides de sable.
-          const slope = lookup(u * 5 + 2.4, v * 5 - 2.4) - lookup(u * 5 - 2.4, v * 5 + 2.4);
-          const ripple = Math.sin((u * 0.8 + v * 1.9) * 7 + n1 * 22) * 0.5 + 0.5;
+          // Désert : pentes douces éclairées par la gauche, et rides de sable.
+          const ripple = WAVE[(((u * 0.8 + v * 1.9) * 7 + n1 * 22) * WAVE_PER_RADIAN) & 1023]! * 0.5 + 0.5;
           let k = smooth(0.35, 0.75, n1) * 0.7 + slope * 1.6 + ripple * 0.1 + (n3 - 0.5) * 0.28;
           k = k < 0 ? 0 : k > 1 ? 1 : k;
           let cr = sandDark[0] + (sandLight[0] - sandDark[0]) * k;
@@ -274,7 +306,6 @@ export function bakeGround(map: MapState, noise: Float32Array, grain: BufferImag
           cr = cr * 0.6 + sand[0] * 0.4;
           cg = cg * 0.6 + sand[1] * 0.4;
           cb = cb * 0.6 + sand[2] * 0.4;
-          const dune = duneAt(u, v);
           if (dune > 0) {
             cr += (252 - cr) * dune * 0.42;
             cg += (233 - cg) * dune * 0.42;

@@ -12,7 +12,7 @@ const PICTURE: Record<EventId, string> = {
 export function Encounter() {
   const { game, w } = useWorld();
   const e = w.s.encounter;
-  if (!e) return null;
+  if (!e || w.s.outcome !== 'playing') return null;
   const text = EVENT_TEXT[e.id];
   const days = Math.max(0, Math.ceil((e.until - w.s.tick) / TICKS_PER_DAY));
   return (

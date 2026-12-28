@@ -134,7 +134,8 @@ export class ScreenPlayer implements Planner {
         await this.d.putAway();
         await this.d.speed(3);
       }
-      if (await meeting.count()) await this.page.getByTestId((await meeting.isEnabled()) ? 'answer-0' : 'answer-1').click();
+      // L'instant d'après, le délai peut être passé ou la partie gagnée : on n'insiste pas.
+      if (await meeting.count()) await this.page.getByTestId((await meeting.isEnabled().catch(() => false)) ? 'answer-0' : 'answer-1').click({ timeout: 3000 }).catch(() => {});
       await this.page.waitForTimeout(300);
     }
     return (await outcome.getAttribute('data-outcome')) ?? '';

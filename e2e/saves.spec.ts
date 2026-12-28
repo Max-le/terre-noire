@@ -85,7 +85,8 @@ test('quitter propose d’enregistrer, et l’accueil permet de reprendre là o�
   await page.getByTestId('quit').click();
   await page.getByTestId('save-and-quit').click();
   const resume = page.getByTestId('continue');
-  await expect(resume).toContainText('Le premier sillon');
+  // L'accueil repeint sa cité : quelques secondes sans carte graphique.
+  await expect(resume).toContainText('Le premier sillon', { timeout: 30_000 });
   await resume.click();
   await page.getByTestId('date').waitFor();
   expect(await d.figure('money')).toBe(money);
