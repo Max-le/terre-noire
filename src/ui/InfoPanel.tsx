@@ -227,7 +227,7 @@ function MakerRows({ b }: { b: Building }) {
   const { good, perMonth, uses } = makes!;
   return (
     <>
-      <Row label="Production">{n(Math.round(monthlyOutput(w, b)))} {GOOD_TEXT[good].toLowerCase()} par mois sur {perMonth}</Row>
+      <Row label="Production">{n(Math.round(monthlyOutput(w, b)))} par mois, {perMonth} au mieux</Row>
       {uses && <Row label={GOOD_TEXT[uses.good]} tone={b.stock![uses.good] < uses.perUnit ? 'warn' : undefined}>{b.stock![uses.good] < uses.perUnit ? 'en attente de livraison' : `${n(b.stock![uses.good])} en réserve`}</Row>}
       {b.stock![good] > 0 && <Row label="À livrer" tone={b.stock![good] >= OUTPUT_LIMIT ? 'warn' : undefined}>{n(b.stock![good])}{b.stock![good] >= OUTPUT_LIMIT ? ', atelier à l’arrêt' : ''}</Row>}
     </>

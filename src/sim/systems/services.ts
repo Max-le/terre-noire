@@ -2,7 +2,6 @@ import { WALKERS } from '../../data/balance';
 import { BUILDINGS } from '../../data/buildings';
 import { MARKET_GOODS, type MarketGood } from '../../data/goods';
 import { HOUSE_STOCK_MONTHS, HOUSE_USE_PER_MONTH } from '../../data/housing';
-import { TICKS_PER_DAY } from '../../data/time';
 import type { Building, HouseState, ServiceKind, Walker } from '../types';
 import type { World } from '../world';
 import { putOut } from './hazards';
@@ -163,6 +162,3 @@ function sellTo(market: Building, house: Building, tick: number): void {
   }
   if (sold) h.seller = tick;
 }
-
-/** Durée d'un pas de tournée, en jours. Sert aux estimations affichées. */
-export const DAYS_PER_STEP = WALKERS.ticksPerTile / TICKS_PER_DAY;

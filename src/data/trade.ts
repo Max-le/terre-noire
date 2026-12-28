@@ -31,4 +31,3 @@ export const PARTNERS = {
   oasis: { cost: 180, every: 4, buys: { pottery: 40, stone: 20 }, sells: { papyrus: 20 } },
 } as const satisfies Record<string, PartnerDef>;
 export type PartnerId = keyof typeof PARTNERS;
-export const PARTNER_IDS = Object.keys(PARTNERS) as PartnerId[];

@@ -1,5 +1,5 @@
 import type { Good } from '../../data/goods';
-import { RES, alpha, makeCanvas, mix, shade, type Art } from './iso';
+import { RES, makeCanvas, shade, type Art } from './iso';
 import { C } from './palette';
 
 /** Images par cycle de marche. */
@@ -301,7 +301,3 @@ export const PERSON_LOOKS: readonly PersonLook[] = [
   ...(Object.keys(PEOPLE) as (keyof typeof PEOPLE)[]),
   ...(Object.keys(CARGO) as Good[]).map((g) => `load-${g}` as const),
 ];
-
-/** Couleur d'un bien, partagée avec l'interface. */
-export const goodColor = (g: Good): string => CARGO[g];
-export const softShadow = (a: number): string => alpha(mix('#261820', '#261820', 0), a);

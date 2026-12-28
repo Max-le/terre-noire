@@ -1,7 +1,7 @@
 /** Questions que l'interface pose à la simulation. Aucune de ces fonctions ne modifie l'état. */
 import { FAVOR, FIRE, WALKERS } from '../data/balance';
 import { BUILDINGS, type BuildingType } from '../data/buildings';
-import { FOODS, WAREHOUSE_BAY, type Good } from '../data/goods';
+import { WAREHOUSE_BAY, type Good } from '../data/goods';
 import { BEAUTY_FOR_VILLA, DECAY_DAYS, HOUSE_LEVELS, HOUSE_USE_PER_MONTH, UPGRADE_DAYS, type Need } from '../data/housing';
 import { DAYS_PER_MONTH, MONTH_HARVEST } from '../data/time';
 import { TRADE_GOODS } from '../data/trade';
@@ -284,5 +284,3 @@ export function serviceReport(w: World, b: Building): { houses: number; people: 
     away: w.s.walkers.some((a) => a.home === b.id && a.kind !== 'buyer'),
   };
 }
-
-export const foodIn = (b: Building): number => FOODS.reduce((sum, f) => sum + b.stock![f], 0);

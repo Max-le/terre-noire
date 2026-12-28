@@ -7,15 +7,7 @@ export const xOf = (t: number): number => t % SIZE;
 export const yOf = (t: number): number => (t / SIZE) | 0;
 export const inMap = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < SIZE && y < SIZE;
 
-/** Ordre fixe des voisins : il fait partie du déterminisme. */
-export const DIRS = [
-  [0, -1],
-  [1, 0],
-  [0, 1],
-  [-1, 0],
-] as const;
-
-/** Appelle `f` pour chaque voisin orthogonal présent sur la carte. */
+/** Appelle `f` pour chaque voisin orthogonal présent sur la carte. L'ordre fixe fait partie du déterminisme. */
 export function eachNeighbor(t: number, f: (n: number) => void): void {
   const x = xOf(t);
   const y = yOf(t);

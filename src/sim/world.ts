@@ -7,7 +7,7 @@ import { SCENARIOS, type ScenarioDef, type ScenarioId } from '../data/scenarios'
 import { TICKS_PER_DAY } from '../data/time';
 import { TRADE_GOODS } from '../data/trade';
 import { START_TICK } from './calendar';
-import { CELLS, SIZE, at, distToSquare, eachCell, inMap, xOf, yOf } from './grid';
+import { CELLS, distToSquare, eachCell, xOf, yOf } from './grid';
 import { generateMap } from './mapgen';
 import { RoadSearch, landPath } from './path';
 import {
@@ -344,10 +344,3 @@ export function newHouse(): HouseState {
     seller: -1, priest: -1, healer: -1, scribe: -1, illness: 0, sick: 0,
   };
 }
-
-export const centerOf = (b: Building): number => {
-  const half = BUILDINGS[b.type].size >> 1;
-  const x = Math.min(SIZE - 1, b.x + half);
-  const y = Math.min(SIZE - 1, b.y + half);
-  return inMap(x, y) ? at(x, y) : at(b.x, b.y);
-};

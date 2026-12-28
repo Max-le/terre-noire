@@ -772,8 +772,6 @@ export function flameArt(frame: number): Art {
   return { canvas, ax: 17, ay: 42 };
 }
 
-export const SMOKE_FRAMES = 1;
-
 export function smokeArt(): Art {
   const [canvas, ctx] = makeCanvas(24 * RES, 24 * RES);
   ctx.scale(RES, RES);

@@ -10,7 +10,6 @@ export const ROCK = 3;
 export const REEDS = 4;
 export type Terrain = typeof DESERT | typeof PLAIN | typeof RIVER | typeof ROCK | typeof REEDS;
 
-export const NO_ROAD = 0;
 export const ROAD = 1;
 /** La route royale traverse la carte. On ne peut pas la démolir. */
 export const ROYAL_ROAD = 2;

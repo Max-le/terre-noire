@@ -138,6 +138,7 @@ export const LOG_TEXT: Record<string, (p: P) => string> = {
   'harvest.done': (p) => `Moisson : ${n(p.total!)} grains dans ${plural(Number(p.farms), 'ferme', 'fermes')}.`,
   'harvest.noRoom': (p) => `Les greniers n’ont de place que pour ${n(p.room!)} grains. Le reste, ${n(p.extra!)}, sera perdu à la crue : bâtissez un grenier ou vendez du grain.`,
   'harvest.lost': (p) => `L’eau emporte ${n(p.lost!)} grains restés aux champs, faute de place dans les greniers.`,
+  'food.soon': (p) => `Dans ${plural(Number(p.months), 'mois', 'mois')}, les greniers seront vides${Number(p.wait) > 0 ? `, et la moisson n’arrive que dans ${p.wait}` : ''}. Achetez du grain ou cessez de grandir.`,
   'house.decay.water': () => 'Des maisons déclinent : elles n’ont plus d’eau.',
   'house.decay.food': () => 'Des maisons déclinent : elles n’ont plus rien à manger.',
   'house.decay.religion': () => 'Des maisons déclinent : aucun prêtre ne passe plus.',
@@ -365,7 +366,7 @@ export const SCENARIO_TEXT: Record<ScenarioId, { name: string; place: string; br
     place: 'Les marais du sud',
     brief: [
       'La plaine est étroite, mais les berges donnent de l’argile et des roseaux. Faites-en de la poterie et du papyrus, et vendez-les aux caravanes.',
-      'De belles maisons veulent un temple et de la vaisselle. Le scribe lèvera l’impôt. Gardez un œil sur le feu et les fièvres.',
+      'De belles maisons veulent un temple et de la vaisselle. Elles logent aussi plus de monde : prévoyez les fermes avant le temple. Gardez un œil sur le feu et les fièvres.',
     ],
   },
   eternity: {
