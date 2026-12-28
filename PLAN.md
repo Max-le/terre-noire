@@ -24,6 +24,15 @@ Chaque jalon se termine de la même façon : tests, partie jouée dans le naviga
         des conseillers, ordres de mission et victoires illustrés, transitions.
   - [x] Son : effets, ambiance et musique, tous synthétisés.
 - [x] **J7. Finition.** Équilibrage, rencontres, réglages, essais dans WebKit et Firefox, README.
+- [x] **J8. Seconde relecture.** Relecture complète du code et parties 2 et 3 jouées à la main.
+  - [x] Pièges supprimés : maison encerclée qui arrêtait l'immigration, caravanes sans destination,
+        rencontres payées pour rien, sauterelles qu'on pouvait ignorer, démolition d'un grenier plein.
+  - [x] Boucle : marchands coordonnés, prévision de moisson toute l'année, pyramide plus longue.
+  - [x] Conseil : cause de chaque recul, charge des marchés, durée et frein du chantier.
+  - [x] Décor : dunes, bosquets, crue limoneuse, gazelles, chats, ibis, crocodiles, foule plus variée,
+        danseuses et harpistes pendant les fêtes. Mode contemplation.
+  - [x] Musique construite sur des thèmes.
+  - [x] Preuves : joueur imprévisible, missions 2 et 3 rejouées par l'interface.
 - [ ] **Après.** Mesure de performance sur le Mac de Max, à reporter dans le README.
 
 Si le temps manque, l'ordre de priorité est celui de la demande : boucle stable et amusante,

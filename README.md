@@ -137,9 +137,9 @@ Le temps de dessin par la carte graphique n'est pas compris dans ce chiffre.
 
 | Commande | Ce qu'elle vérifie |
 |---|---|
-| `npm test` | la simulation, le déterminisme, les sauvegardes, et que chaque mission peut être gagnée |
+| `npm test` | la simulation, le déterminisme, les sauvegardes, que chaque mission peut être gagnée, et qu'un joueur qui fait n'importe quoi ne casse rien |
 | `npm run test:e2e` | le jeu construit, dans Chrome, par les boutons et la souris |
-| `npm run test:e2e:long` | les missions 2 et 3 gagnées par l'interface, une dizaine de minutes en tout |
+| `npm run test:e2e:long` | les missions 2 et 3 gagnées par l'interface, une vingtaine de minutes sans carte graphique |
 | `npm run build` | les types stricts et la version de production |
 
 Les tests Playwright utilisent le Chrome installé. Pour le Chromium de Playwright :
@@ -152,9 +152,11 @@ La suite Playwright comprend une partie complète de la mission 1, de l'accueil 
 
 - **Performance sur Mac** : non mesurée, voir plus haut.
 - **Son** : aucun humain ne l'a encore écouté. Les niveaux et les durées ont été mesurés, pas le plaisir.
-- **Équilibrage** : la mission 1 a été jouée et gagnée plusieurs fois dans le navigateur. Les missions 2
-  et 3 ont été gagnées par un joueur automatique qui suit un plan. Leur difficulté pour une personne
-  reste à éprouver.
+- **Équilibrage** : les trois missions ont été gagnées dans le navigateur par Claude, avec les commandes du
+  jeu et sans plan écrit d'avance. La mission 2 a pris 5 ans et 8 mois sur 10, malgré une première année sans
+  récolte. La mission 3 a pris 5 ans sur 16 : c'était trop facile. La pyramide demande depuis plus de deux fois
+  plus de pierre et de travail, il faut 10 belles demeures au lieu de 6, et le délai est de 14 ans. Avec ces
+  réglages, seul le joueur automatique l'a regagnée. Aucune personne n'a encore jugé la difficulté.
 - **Navigateurs** : la suite de tests tourne dans Chrome 158. WebKit (le moteur de Safari) et Firefox ont
   été essayés à la main : construire, jouer, enregistrer, recharger. Safari lui-même n'a pas été essayé.
 - **Écrans** : prévu pour un ordinateur, à partir de 1280 × 720. Pas de version pour téléphone, et pas de

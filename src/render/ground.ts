@@ -68,7 +68,7 @@ void main() {
   vUV = aUV;
 }`;
 const FRAGMENT = `#version 300 es
-precision mediump float;
+precision highp float;
 in vec2 vUV;
 out vec4 finalColor;
 uniform sampler2D uGround;
@@ -77,7 +77,7 @@ void main() {
 }`;
 /** Même sol, avec un grain de sable à l'échelle du pixel d'écran, utile sur les écrans très denses. */
 const FINE_FRAGMENT = `#version 300 es
-precision mediump float;
+precision highp float;
 in vec2 vUV;
 out vec4 finalColor;
 uniform sampler2D uGround;

@@ -17,7 +17,7 @@ void main() {
 
 /** Grandes ombres molles, plus une légère lumière de saison. */
 const FRAGMENT = `#version 300 es
-precision mediump float;
+precision highp float;
 in vec2 vCell;
 out vec4 finalColor;
 uniform sampler2D uNoise;
