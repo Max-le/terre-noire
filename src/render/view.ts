@@ -61,8 +61,9 @@ export class WorldView {
   selected = 0;
 
   private readonly root = new Container({ isRenderGroup: true, label: 'monde' });
-  private readonly flat = new Container({ label: 'sol vivant' });
-  private readonly roads = new Container({ label: 'routes' });
+  // Ces deux couches bougent rarement : à part, PixiJS garde leur dessin prêt d'une image à l'autre.
+  private readonly flat = new Container({ isRenderGroup: true, label: 'sol vivant' });
+  private readonly roads = new Container({ isRenderGroup: true, label: 'routes' });
   private readonly tints = new Container({ label: 'calque' });
   private readonly marks = new Container({ label: 'cases' });
   private readonly things = new Container({ label: 'objets', sortableChildren: true });
@@ -236,6 +237,22 @@ export class WorldView {
     this.ambient.update(w, dt, pace, now, this.camera);
     this.buildings.animate(w, dt, now, this.overlay === 'none');
     this.moveSparks(dt);
+    for (const layer of [this.things, this.flat, this.roads]) this.cull(layer);
+  }
+
+  /** Écarte du dessin ce qui est hors de l'écran. `visible` reste libre pour les autres usages. */
+  private cull(layer: Container): void {
+    const { x, y, zoom, width, height } = this.camera;
+    // La caméra peut encore bouger un peu avant le dessin : on garde une marge.
+    const halfW = width / 2 / zoom + 48;
+    const halfH = height / 2 / zoom + 48;
+    for (const child of layer.children) {
+      const s = child as Sprite;
+      if (!s.visible) continue;
+      const { width: w, height: h } = s.texture;
+      const on = Math.abs(s.x - x) < halfW + w && Math.abs(s.y - y) < halfH + h;
+      if (s.renderable !== on) s.renderable = on;
+    }
   }
 
   // --- Routes ------------------------------------------------------------------------------------
