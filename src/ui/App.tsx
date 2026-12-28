@@ -3,8 +3,7 @@ import type { Game } from '../app/game';
 import { MISSIONS, type ScenarioId } from '../data/scenarios';
 import type { GameState } from '../sim/types';
 import { listCities, saveCity } from '../persistence/store';
-import { dateOf } from '../sim/calendar';
-import { OUTCOME_TEXT, SCENARIO_TEXT, SHORTCUTS, n, plural } from '../text/fr';
+import { OUTCOME_TEXT, SCENARIO_TEXT, SHORTCUTS, duration, n } from '../text/fr';
 import { Advisors, type AdviceId } from './Advisors';
 import { BuildMenu } from './BuildMenu';
 import { Dialog } from './Dialog';
@@ -212,12 +211,11 @@ function Ending({ onStart }: { onStart: (id: ScenarioId) => void }) {
   const won = s.outcome === 'won';
   const at = MISSIONS.indexOf(s.scenario as (typeof MISSIONS)[number]);
   const next = won ? MISSIONS[at + 1] : undefined;
-  const { year } = dateOf(s.tick);
   return (
     <Dialog title={text.title} testId="ending" wide banner={game.view.diorama(won ? 'won' : 'lost', 640, 220)} mood={won ? 'won' : 'lost'}>
       <p class="prose" data-testid="outcome" data-outcome={s.outcome}>{text.text}</p>
       <dl class="tally">
-        <div><dt>Durée</dt><dd>{plural(year, 'an', 'ans')}</dd></div>
+        <div><dt>Durée</dt><dd>{duration(game.months)}{won && game.faster && ', votre meilleur temps'}</dd></div>
         <div><dt>Habitants au plus fort</dt><dd>{n(s.stats.peak)}</dd></div>
         <div><dt>Trésor</dt><dd>{n(s.money)} debens</dd></div>
         <div><dt>Dernière moisson</dt><dd>{n(s.stats.lastHarvest)} grains</dd></div>

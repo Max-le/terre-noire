@@ -17,6 +17,13 @@ const number = new Intl.NumberFormat('fr-FR');
 export const n = (v: number | string): string => (typeof v === 'number' ? number.format(v) : v);
 export const plural = (v: number, one: string, many: string): string => `${n(v)} ${Math.abs(v) < 2 ? one : many}`;
 
+/** Durée en mois de jeu : « 2 ans et 4 mois ». */
+export function duration(months: number): string {
+  const years = Math.floor(months / 12);
+  const rest = months % 12;
+  return [years ? plural(years, 'an', 'ans') : '', rest ? `${n(rest)} mois` : ''].filter(Boolean).join(' et ') || 'moins d’un mois';
+}
+
 export const SUBTITLE = 'Bâtir une cité au rythme du Nil';
 
 export const SEASONS = { flood: 'Crue', sowing: 'Semailles', harvest: 'Moisson' } as const;

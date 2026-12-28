@@ -3,7 +3,7 @@ import { BUILDINGS, type BuildingType } from '../data/buildings';
 import type { Cue } from '../audio/sound';
 import { MAPS } from '../data/maps';
 import type { ScenarioId } from '../data/scenarios';
-import { SPEEDS, TICK_MS } from '../data/time';
+import { SPEEDS, TICKS_PER_MONTH, TICK_MS } from '../data/time';
 import { DEFAULT_PREFS, autosaveId, saveCity, writePrefs, type Prefs } from '../persistence/store';
 import { dateOf } from '../sim/calendar';
 import { apply, buildRefusal, demolitionLoss, rectTiles, refundOf, roadRefusal, type Command, type Refusal, type Result } from '../sim/commands';
@@ -51,6 +51,8 @@ export class Game {
   hover = -1;
   /** Vrai pendant qu'une fenêtre bloque le jeu. */
   held = false;
+  /** Vrai si la dernière victoire a battu le meilleur temps de la mission. */
+  faster = false;
   /** Vrai quand le joueur a masqué l'interface pour contempler sa ville. */
   bare = false;
   tutorial: Tutorial | null = null;
@@ -239,7 +241,7 @@ export class Game {
   private react(e: GameEvent): void {
     if (e.type === 'won' || e.type === 'lost') this.setBare(false);
     const scenario = this.world?.s.scenario as ScenarioId;
-    if (e.type === 'won' && !this.prefs.won.includes(scenario)) this.setPrefs({ won: [...this.prefs.won, scenario] });
+    if (e.type === 'won') this.record(scenario);
     if (e.type === 'stage' || e.type === 'monument') this.celebrate(e.tile, e.type === 'monument' ? 26 : 8, [0xffe08a, 0xffc145, 0xfff3d0]);
     if (e.type === 'monument') this.view.camera.glideTo(xOf(e.tile), yOf(e.tile));
     if (e.type === 'won') this.admire();
@@ -249,6 +251,20 @@ export class Game {
     else if (e.type === 'decay') this.view.burst(e.tile, 0x8a6a52);
     else if (e.type === 'demolished') this.view.dust(e.tile, 2);
     this.onEvent(e);
+  }
+
+  /** Mois de jeu écoulés depuis le début de la partie. */
+  get months(): number {
+    const w = this.world;
+    return w ? Math.max(1, Math.round((w.s.tick - w.startTick) / TICKS_PER_MONTH)) : 0;
+  }
+
+  /** Retient la mission réussie et, s'il est battu, son meilleur temps. */
+  private record(scenario: ScenarioId): void {
+    const { won, best } = this.prefs;
+    const before = best[scenario];
+    this.faster = before !== undefined && this.months < before;
+    this.setPrefs({ won: won.includes(scenario) ? won : [...won, scenario], best: { ...best, [scenario]: Math.min(before ?? Infinity, this.months) } });
   }
 
   /** À la victoire, la vue recule et glisse vers le cœur de la ville. La pyramide achevée garde la vedette. */

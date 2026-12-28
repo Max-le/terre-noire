@@ -2,7 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { MISSIONS, SANDBOXES, type ScenarioId } from '../data/scenarios';
 import type { GameState } from '../sim/types';
 import { listCities, loadCity, type SaveSummary } from '../persistence/store';
-import { SCENARIO_TEXT, SUBTITLE, n } from '../text/fr';
+import { SCENARIO_TEXT, SUBTITLE, duration, n } from '../text/fr';
 import { Dialog } from './Dialog';
 import { Logo } from './Logo';
 import { Saves } from './Saves';
@@ -19,7 +19,7 @@ export function Title({ onStart, onLoad }: { onStart: (id: ScenarioId) => void; 
     // Sans stockage local, l'accueil fonctionne quand même : il ne propose simplement pas de reprendre.
     listCities().then((l) => setLast(l[0] ?? null)).catch(() => setLast(null));
   }, [saves]);
-  const { won } = game.prefs;
+  const { won, best } = game.prefs;
   const picture = (id: ScenarioId, w: number, h: number) => <img src={game.view.diorama(id, w, h)} width={w} height={h} alt="" />;
   return (
     <main class="title sheet">
@@ -43,8 +43,11 @@ export function Title({ onStart, onLoad }: { onStart: (id: ScenarioId) => void; 
           <li key={id}>
             <button type="button" data-testid={`start-${id}`} onClick={() => onStart(id)}>
               {picture(id, 129, 72)}
-              <span><strong>{SCENARIO_TEXT[id].name}</strong><span>{SCENARIO_TEXT[id].place}</span></span>
-              {won.includes(id) && <em><Icon.check />Réussie</em>}
+              <span>
+                <strong>{SCENARIO_TEXT[id].name}</strong>
+                <span>{SCENARIO_TEXT[id].place}</span>
+                {won.includes(id) && <em><Icon.check />Réussie{best[id] ? ` en ${duration(best[id])}` : ''}</em>}
+              </span>
             </button>
           </li>
         ))}
