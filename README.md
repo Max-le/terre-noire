@@ -57,6 +57,7 @@ Près du fleuve, une ferme craint les fortes crues. Loin du fleuve, elle craint 
 | Route, démolir | `R`, `X` |
 | Pause, vitesses | `Espace`, `1`, `2`, `3` |
 | Conseillers | `C`, ou un clic sur un chiffre de la barre du haut |
+| Contempler la ville sans l'interface | `H` |
 | Enregistrer, charger | `Ctrl` ou `Cmd` + `S` |
 
 Sur un pavé tactile, les réglages du menu permettent de choisir si le défilement à deux doigts zoome ou déplace la carte.
@@ -66,7 +67,9 @@ Sur un pavé tactile, les réglages du menu permettent de choisir si le défilem
 - Cliquez sur une maison : sa fiche dit ce qui lui manque, pourquoi, et dans combien de jours elle
   change de niveau.
 - Le bouton **Conseil** liste les problèmes, les plus graves en premier. Un clic y mène.
-- Une erreur de placement se démolit et se rembourse en entier pendant dix jours.
+- Une erreur de placement se démolit et se rembourse en entier pendant dix jours. Démolir un bâtiment
+  habité ou plein demande une confirmation, qui dit ce qui serait perdu.
+- Un marché proche de son grenier nourrit environ 300 habitants. Un grenier garde 2 400 grains.
 - En cas de disette, un grenier peut acheter du grain au palais. Il peut aussi vendre le surplus.
 
 ### Missions

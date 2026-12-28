@@ -47,5 +47,21 @@ Choix faits sans demander, avec leur raison. Le plus récent en bas.
     `?calm=0` et `?calm=1` forcent l'un ou l'autre mode.
 21. **Sons mesurés, pas écoutés.** La machine de développement n'a pas de sortie audio. Chaque effet a été
     rendu hors ligne pour contrôler son niveau, sa durée et l'absence de saturation.
-22. **Vie du décor hors simulation.** Passants, ouvriers, barques et oiseaux sont dessinés par la vue. Ils ne
+22. **Vie du décor hors simulation.** Passants, ouvriers, barques et animaux sont dessinés par la vue. Ils ne
     changent rien à la partie et ne sont pas enregistrés.
+23. **Une erreur du joueur ne bloque jamais la ville.** Une maison encerclée est ignorée par les arrivants, et
+    signalée. Une caravane dont la destination a disparu en cherche une autre, sinon le don revient plus tard
+    et l'argent est rendu. Une rencontre ne fait rien payer si sa promesse ne peut pas être tenue.
+24. **Marchands coordonnés.** Deux marchands visaient la même maison, et l'unique acheteur d'un marché éloigné
+    du grenier ne suivait pas : bâtir un second marché, le remède conseillé, n'aidait qu'à moitié. Chacun
+    prend maintenant un autre bout de la ville, et un marché envoie jusqu'à deux acheteurs.
+25. **Prévision honnête toute l'année.** Avant les semailles, la récolte à venir se calcule avec les bras
+    d'aujourd'hui et la crue annoncée. Le grain déjà coupé est compté à part.
+26. **Les sauterelles n'attendent pas.** Leur délai de réponse finit toujours avant la moisson. Sinon, il
+    suffisait de ne pas répondre.
+27. **Démolir en deux temps, seulement s'il y a quelque chose à perdre.** Une erreur de placement se corrige
+    d'un clic. Un grenier plein ou une maison habitée en demande deux.
+28. **Musique à thèmes.** Chaque partie expose un motif écrit à la main, le varie et le conclut. La flûte
+    reprend ensuite celui de la harpe. La promenade au hasard de la première version ne se retenait pas.
+29. **Test du joueur imprévisible.** Des milliers d'ordres au hasard, sur plusieurs villes, avec un contrôle
+    complet de l'état et des rechargements en cours de route. Il cherche les cas auxquels personne ne pense.

@@ -102,9 +102,9 @@ export function sendBuyer(w: World, b: Building): void {
   const starts = w.roadsBeside(b);
   if (!starts.length) return;
   let searched = false;
-  const fill = (g: (typeof MARKET_GOODS)[number]): number => (b.stock![g] + expected(w, b, g)) / MARKET_STOCK[g];
-  const wanted = MARKET_GOODS.filter((g) => fill(g) <= 0.5).sort((p, q) => fill(p) - fill(q));
-  for (const good of wanted) {
+  const wanted = MARKET_GOODS.map((good) => ({ good, fill: (b.stock![good] + expected(w, b, good)) / MARKET_STOCK[good] }))
+    .filter((g) => g.fill <= 0.5).sort((p, q) => p.fill - q.fill);
+  for (const { good } of wanted) {
     if (!searched) {
       w.search.run(w.s.map.road, starts);
       searched = true;

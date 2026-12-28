@@ -242,12 +242,25 @@ export class Game {
     if (e.type === 'won' && !this.prefs.won.includes(scenario)) this.setPrefs({ won: [...this.prefs.won, scenario] });
     if (e.type === 'stage' || e.type === 'monument') this.celebrate(e.tile, e.type === 'monument' ? 26 : 8, [0xffe08a, 0xffc145, 0xfff3d0]);
     if (e.type === 'monument') this.view.camera.glideTo(xOf(e.tile), yOf(e.tile));
+    if (e.type === 'won') this.admire();
     if (e.type === 'feast' || e.type === 'won') this.celebrate(-1, 34, [0xe0523a, 0x4f9fd0, 0xffc145, 0x5fb48a, 0xfff3d0]);
     if (e.type === 'harvest') this.celebrate(-2, 12, [0xf2c84a, 0xffe08a]);
     if (e.type === 'upgrade') this.view.burst(e.tile, 0xffe08a);
     else if (e.type === 'decay') this.view.burst(e.tile, 0x8a6a52);
     else if (e.type === 'demolished') this.view.dust(e.tile, 2);
     this.onEvent(e);
+  }
+
+  /** À la victoire, la vue recule et glisse vers le cœur de la ville. La pyramide achevée garde la vedette. */
+  private admire(): void {
+    const w = this.world!;
+    const { camera } = this.view;
+    const pyramid = w.s.buildings.find((b) => b.site && b.site.stage > 0);
+    const homes = w.s.buildings.filter((b) => b.house && b.house.pop > 0);
+    if (!homes.length) return;
+    camera.zoomAt(Math.min(1, 0.85 / camera.zoom), camera.width / 2, camera.height / 2);
+    if (pyramid) camera.glideTo(pyramid.x + 3.5, pyramid.y + 3.5);
+    else camera.glideTo(homes.reduce((s, b) => s + b.x, 0) / homes.length + 1, homes.reduce((s, b) => s + b.y, 0) / homes.length + 1);
   }
 
   /** Gerbes de couleur étalées sur quelques secondes. `tile` : -1 pour toute la ville, -2 pour les fermes. */

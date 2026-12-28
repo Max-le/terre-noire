@@ -89,7 +89,7 @@ des cités voisines, et du grain vendu au palais.
 
 La lecture prime. Un problème se voit d'abord sur la carte (pastille, maison qui décline), puis s'explique
 sur la fiche, puis se retrouve au conseil. Les saisons se lisent dans le paysage : eau limoneuse, plaine
-verte, épis dorés, terre craquelée. L'interface reprend les outils du scribe : papyrus, encre noire, encre
+verte, épis dorés, terre craquelée. Le désert a ses dunes et ses gazelles, l'eau ses ibis et ses crocodiles. L'interface reprend les outils du scribe : papyrus, encre noire, encre
 rouge pour les titres et les alertes, et un nilomètre pour la crue.
 
 ## Le monument

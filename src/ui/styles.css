@@ -140,6 +140,23 @@ button.danger:hover { background: #f0cdb8; border-color: var(--rubric); }
 .speeds button.on { background: var(--gold); color: var(--wood); }
 .bar-button { border: 1px solid #6b5642; border-radius: 3px; flex: none; }
 
+/* Fenêtre étroite : la barre se resserre par étapes, sans jamais se chevaucher. */
+@media (max-width: 1340px) {
+  .topbar { gap: 9px; }
+  .figures { gap: 1px; }
+  .figure { padding: 3px 7px 3px 5px; gap: 6px; }
+  .year { width: 186px; }
+}
+@media (max-width: 1220px) { .place { display: none; } }
+@media (max-width: 1060px) {
+  .figure-text > span { display: none; }
+  .year { width: 172px; }
+}
+@media (max-width: 930px) {
+  .year { width: 118px; }
+  .year-text span { display: none; }
+}
+
 /* --- Colonnes ------------------------------------------------------------------------------ */
 #ui > aside { position: absolute; top: calc(var(--bar) + var(--gap)); pointer-events: none; display: flex; flex-direction: column; gap: var(--gap); }
 #ui > aside > * { pointer-events: auto; }
@@ -383,7 +400,7 @@ select { font: inherit; color: inherit; padding: 4px 6px; background: var(--papy
 .prose { max-width: 66ch; margin-bottom: 8px; line-height: 1.5; }
 .stack { display: grid; gap: 8px; margin-top: 16px; }
 .confirm { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
-.confirm p { grid-column: 1 / -1; }
+.confirm p, .confirm .across { grid-column: 1 / -1; }
 .keys summary { cursor: pointer; padding: 4px 0; color: var(--lapis); }
 .keys dl { display: grid; gap: 4px; padding: 6px 0 2px; font-size: 13px; }
 .keys dl > div { display: grid; grid-template-columns: 128px 1fr; }

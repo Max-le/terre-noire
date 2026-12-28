@@ -75,3 +75,42 @@ test('les fichiers invalides ou incompatibles sont refusés avec un message clai
   await refuse(JSON.stringify({ ...good, version: 0 }), 'version trop ancienne');
   await refuse(JSON.stringify({ ...good, city: good.city.replace('"money":', '"money":9') }), 'abîmée');
 });
+
+test('quitter propose d’enregistrer, et l’accueil permet de reprendre là où l’on était', async ({ page, d, start }) => {
+  await start('furrow');
+  await d.build('house', [29, 24], [32, 24]);
+  await d.putAway();
+  const money = await d.figure('money');
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await page.getByTestId('quit').click();
+  await page.getByTestId('save-and-quit').click();
+  const resume = page.getByTestId('continue');
+  await expect(resume).toContainText('Le premier sillon');
+  await resume.click();
+  await page.getByTestId('date').waitFor();
+  expect(await d.figure('money')).toBe(money);
+});
+
+test('démolir un grenier plein demande une confirmation, une erreur de placement non', async ({ page, d, start }) => {
+  await start('furrow');
+  await d.build('house', [29, 24], [29, 26], [32, 24], [32, 26]);
+  await d.build('well', [28, 26]);
+  await d.build('granary', [28, 34]);
+  await d.build('market', [40, 40]);
+  // Le marché, tout juste posé et vide : un seul clic, prix rendu.
+  const money = await d.figure('money');
+  await d.inspect([40, 40]);
+  await page.getByTestId('demolish-this').click();
+  await expect(page.getByTestId('info')).toHaveCount(0);
+  expect(await d.figure('money')).toBe(money + 90);
+  // Le grenier a reçu le don du palais : le premier clic prévient, le second démolit.
+  await d.speed(3);
+  await expect(page.getByTestId('messages')).toContainText('grains offerts', { timeout: 60_000 });
+  await d.speed(0);
+  await d.inspect([28, 34]);
+  const button = page.getByTestId('demolish-this');
+  await button.click();
+  await expect(button).toContainText('de nourriture perdus');
+  await button.click();
+  await expect(page.getByTestId('info')).toHaveCount(0);
+});

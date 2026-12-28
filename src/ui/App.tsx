@@ -2,6 +2,7 @@ import { useContext, useEffect, useState } from 'preact/hooks';
 import type { Game } from '../app/game';
 import { MISSIONS, type ScenarioId } from '../data/scenarios';
 import type { GameState } from '../sim/types';
+import { listCities, saveCity } from '../persistence/store';
 import { dateOf } from '../sim/calendar';
 import { OUTCOME_TEXT, SCENARIO_TEXT, SHORTCUTS, n, plural } from '../text/fr';
 import { Advisors, type AdviceId } from './Advisors';
@@ -12,7 +13,7 @@ import { InfoPanel } from './InfoPanel';
 import { Lesson } from './Lesson';
 import { Messages } from './Messages';
 import { Nilometer } from './Nilometer';
-import { Saves } from './Saves';
+import { Saves, defaultName, explain } from './Saves';
 import { Goals, MiniMap, OverlayPicker, goalText } from './SidePanel';
 import { Settings, canFullscreen, toggleFullscreen } from './Settings';
 import { Title } from './Title';
@@ -82,6 +83,15 @@ function Screen() {
   useEffect(() => {
     if (advice === 'food') game.tutorial?.sawAdvice();
   }, [advice]);
+  // On laisse voir la fête, ou la ville qui s'éteint, avant d'ouvrir le bilan.
+  const outcome = game.world?.s.outcome ?? 'playing';
+  const [ended, setEnded] = useState(false);
+  useEffect(() => {
+    setEnded(false);
+    if (outcome === 'playing') return;
+    const timer = setTimeout(() => setEnded(true), outcome === 'won' ? 3200 : 1400);
+    return () => clearTimeout(timer);
+  }, [outcome]);
   // Le temps s'arrête pendant la lecture d'une fenêtre.
   game.held = open !== 'none' || advice !== null;
 
@@ -105,7 +115,7 @@ function Screen() {
       {open === 'menu' && <GameMenu onClose={() => setOpen('none')} onSaves={() => setOpen('saves')} onBrief={() => setOpen('brief')} onRestart={() => start(s.scenario as ScenarioId)} />}
       {open === 'saves' && <Dialog title="Parties enregistrées" wide onClose={() => setOpen('none')}><Saves state={s} onLoad={load} /></Dialog>}
       {open === 'brief' && <Brief onClose={() => setOpen('none')} />}
-      {s.outcome !== 'playing' && open === 'none' && <Ending onStart={start} />}
+      {ended && s.outcome !== 'playing' && open === 'none' && <Ending onStart={start} />}
     </>
   );
 }
@@ -113,10 +123,25 @@ function Screen() {
 function GameMenu(props: { onClose: () => void; onSaves: () => void; onBrief: () => void; onRestart: () => void }) {
   const game = useGame();
   const [sure, setSure] = useState<'restart' | 'quit' | null>(null);
+  const [trouble, setTrouble] = useState('');
+  const w = game.world!;
+  /** Une ville où rien n'a été fait se quitte sans question. */
+  const untouched = w.s.tick === w.startTick && !w.s.buildings.length;
   const act = (what: 'restart' | 'quit'): void => {
     props.onClose();
     if (what === 'restart') props.onRestart();
     else game.close();
+  };
+  /** Enregistre sous le nom proposé d'ordinaire (mission et année), puis quitte. */
+  const saveAndQuit = async (): Promise<void> => {
+    try {
+      const label = defaultName(w.s);
+      const old = (await listCities()).find((c) => !c.auto && c.name === label);
+      await saveCity(label, w.s, { id: old?.id });
+      act('quit');
+    } catch (error) {
+      setTrouble(explain(error));
+    }
   };
   return (
     <Dialog title="Pause" onClose={props.onClose} testId="menu">
@@ -133,14 +158,16 @@ function GameMenu(props: { onClose: () => void; onSaves: () => void; onBrief: ()
         {canFullscreen() && <button type="button" onClick={toggleFullscreen}>{document.fullscreenElement ? 'Quitter le plein écran' : 'Plein écran'}</button>}
         {sure ? (
           <div class="confirm">
-            <p>{sure === 'restart' ? 'Recommencer efface la ville actuelle.' : 'La ville sera perdue si elle n’est pas enregistrée.'}</p>
-            <button type="button" class="danger" onClick={() => act(sure)}>{sure === 'restart' ? 'Oui, recommencer' : 'Oui, quitter'}</button>
+            <p>{sure === 'restart' ? 'Recommencer efface la ville actuelle.' : `Enregistrer « ${defaultName(w.s)} » avant de partir ?`}</p>
+            {sure === 'quit' && <button type="button" class="primary across" data-testid="save-and-quit" onClick={() => void saveAndQuit()}>Enregistrer et quitter</button>}
+            {trouble && <p class="note bad" role="alert">{trouble}</p>}
+            <button type="button" class="danger" data-testid="confirm-leave" onClick={() => act(sure)}>{sure === 'restart' ? 'Oui, recommencer' : 'Quitter sans enregistrer'}</button>
             <button type="button" onClick={() => setSure(null)}>Annuler</button>
           </div>
         ) : (
           <>
-            <button type="button" onClick={() => setSure('restart')}>Recommencer</button>
-            <button type="button" data-testid="quit" onClick={() => setSure('quit')}>Quitter vers l’accueil</button>
+            <button type="button" onClick={() => (untouched ? act('restart') : setSure('restart'))}>Recommencer</button>
+            <button type="button" data-testid="quit" onClick={() => (untouched ? act('quit') : setSure('quit'))}>Quitter vers l’accueil</button>
           </>
         )}
       </div>
