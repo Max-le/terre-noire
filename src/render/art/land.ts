@@ -2,7 +2,10 @@ import { C } from './palette';
 import { alpha, drawArt, mix, shade, type Art, type Iso, type Point } from './iso';
 
 /** Côtés reliés d'une case de route : 1 = -v, 2 = +u, 4 = +v, 8 = -u. */
-export function roadArt(mask: number, royal: boolean): Art {
+export type RoadStyle = 'dirt' | 'paved' | 'royal';
+
+export function roadArt(mask: number, style: RoadStyle): Art {
+  const royal = style === 'royal';
   return drawArt(1, 0, (i) => {
     const shape = (m: number): Point[][] => {
       const a = m;
@@ -21,8 +24,8 @@ export function roadArt(mask: number, royal: boolean): Art {
         i.ctx.fill();
       }
     };
-    const base = royal ? '#cdbb95' : '#c8a670';
-    fill(0.03, alpha('#7a5a38', 0.35));
+    const base = royal ? '#cdbb95' : style === 'paved' ? '#c9ae80' : '#bf9a62';
+    fill(0.03, alpha('#6b4a2c', 0.42));
     fill(0.07, shade(base, -0.16));
     fill(0.12, base);
     i.ctx.save();
@@ -32,8 +35,8 @@ export function roadArt(mask: number, royal: boolean): Art {
       i.ctx.closePath();
     }
     i.ctx.clip();
-    if (royal) paving(i, mask);
-    else dust(i, mask);
+    if (style === 'dirt') dust(i, mask);
+    else paving(i, mask, royal ? 4 : 3);
     i.ctx.restore();
   }, 7 + mask, 2);
 }
@@ -50,57 +53,18 @@ function dust(i: Iso, mask: number): void {
   if (mask & 10) for (const v of [0.36, 0.64]) i.line([i.p(mask & 8 ? 0 : 0.3, v), i.p(mask & 2 ? 1 : 0.7, v)], track, 1.3);
 }
 
-function paving(i: Iso, mask: number): void {
+function paving(i: Iso, mask: number, rows: number): void {
   const along = !(mask & 10);
   const joint = alpha('#7d6a4c', 0.55);
-  for (let r = 0; r < 4; r++) {
+  const w = 1 / rows;
+  for (let r = 0; r < rows; r++) {
     for (let k = 0; k < 3; k++) {
       const s = (k + (r % 2) * 0.5) / 3;
-      const color = mix('#c2af88', '#e2d3b0', i.d.next());
-      const [u, v, du, dv] = along ? [r / 4, s, 0.25, 0.34] : [s, r / 4, 0.34, 0.25];
+      const color = rows === 4 ? mix('#c2af88', '#e2d3b0', i.d.next()) : mix('#b99a6c', '#dcc497', i.d.next());
+      const [u, v, du, dv] = along ? [r * w, s, w, 0.34] : [s, r * w, 0.34, w];
       i.slab(u, v, du, dv, 0, color, joint);
     }
   }
-}
-
-/** Rocher d'une case. `h` : hauteur en pixels. */
-export function rockArt(h: number, seed: number): Art {
-  return drawArt(1, h, (i) => {
-    const { d } = i;
-    const n = 8;
-    const ring = (r: number, z: number, wobble: number): Point[] =>
-      Array.from({ length: n }, (_, k) => {
-        const a = (k / n) * Math.PI * 2 + 0.2;
-        const rr = r * (1 + wobble * (angles[k]! - 0.5));
-        return i.p(0.5 + Math.cos(a) * rr, 0.5 + Math.sin(a) * rr, z);
-      });
-    const angles = Array.from({ length: n }, () => d.next());
-    i.ctx.fillStyle = 'rgba(38,24,30,.2)';
-    i.path(ring(0.78, 0, 0.2).map(([x, y]) => [x + h * 0.14, y] as const));
-    i.ctx.fill();
-    const layers = Math.max(2, Math.round(h / 12));
-    let low = ring(0.7, 0, 0.28);
-    for (let l = 1; l <= layers; l++) {
-      const k = l / layers;
-      const high = ring(0.7 - 0.24 * k, h * k, 0.28);
-      for (let s = 0; s < n; s++) {
-        const e = (s + 1) % n;
-        // Normale du pan : le soleil est à gauche.
-        const mid = ((s + 0.5) / n) * Math.PI * 2 + 0.2;
-        const light = Math.sin(mid) * 0.55 - Math.cos(mid) * 0.75;
-        const tone = mix(C.rock, C.rockDark, d.next() * 0.45);
-        i.poly([low[s]!, low[e]!, high[e]!, high[s]!], shade(tone, light > 0 ? light * 0.4 : light * 0.55), alpha('#4b382a', 0.25), 0.5);
-      }
-      const step = ring(0.7 - 0.24 * k - 0.05, h * k, 0.28);
-      i.poly(high, shade(C.rock, 0.22), alpha('#4b382a', 0.25), 0.5);
-      low = step;
-    }
-    const [x, y] = i.p(0.5, 0.5, h);
-    for (let k = 0; k < 5; k++) {
-      i.ctx.fillStyle = d.next() < 0.5 ? alpha('#fff0cf', 0.45) : alpha('#5b4533', 0.3);
-      i.ctx.fillRect(x + d.range(-9, 7), y + d.range(-3, 3), d.range(2, 5), 0.9);
-    }
-  }, seed, 14);
 }
 
 /** Touffe de papyrus et de roseaux. */

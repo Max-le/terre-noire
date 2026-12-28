@@ -114,7 +114,9 @@ export function bakeGround(map: MapState, noise: Float32Array): Container {
       const i = y * S + x;
       if (g !== DESERT && g !== ROCK) plain[i] = 1;
       if (g === RIVER) wet[i] = 1;
-      if (g === ROCK) rock[i] = 1;
+      // La roche ne se prolonge pas hors de la carte : il n'y a pas de falaise pour la porter.
+      const inside = x > APRON && y > APRON && x <= APRON + SIZE && y <= APRON + SIZE;
+      if (g === ROCK && inside) rock[i] = 1;
       high[i] = g === RIVER ? 0 : g === REEDS ? 0.1 : g === DESERT || g === ROCK ? 1 : (map.height[t]! - 10) / 7;
     }
   }

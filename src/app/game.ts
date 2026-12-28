@@ -185,7 +185,8 @@ export class Game {
       for (const e of w.events) this.react(e);
       w.events = [];
     }
-    this.view.frame(Math.min(1, this.backlog / TICK_MS), now, dt / 1000);
+    const running = w && this.speed > 0 && !this.held && w.s.outcome === 'playing';
+    this.view.frame(Math.min(1, this.backlog / TICK_MS), now, dt / 1000, running ? SPEEDS[(this.speed - 1) as 0 | 1 | 2] : 0);
     if (now - this.lastUi >= UI_PERIOD_MS) {
       this.lastUi = now;
       if (w && this.selection) this.checkSelection();
@@ -199,8 +200,7 @@ export class Game {
     if (e.type === 'won' && !this.prefs.won.includes(scenario)) this.setPrefs({ won: [...this.prefs.won, scenario] });
     if (e.type === 'upgrade') this.view.burst(e.tile, 0xffe08a);
     else if (e.type === 'decay') this.view.burst(e.tile, 0x8a6a52);
-    else if (e.type === 'built') this.view.burst(e.tile, 0xf2dcae, 6);
-    else if (e.type === 'demolished') this.view.burst(e.tile, 0xa98a66, 10);
+    else if (e.type === 'demolished') this.view.dust(e.tile, 2);
     this.onEvent(e);
   }
 
@@ -236,7 +236,7 @@ export class Game {
 
   select(s: Selection): void {
     this.selection = s;
-    this.view.selected = s?.kind === 'building' ? s.id : 0;
+    this.view.highlight(s?.kind === 'building' ? s.id : 0);
     this.refreshGhost();
     this.notify();
   }

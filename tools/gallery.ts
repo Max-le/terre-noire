@@ -2,6 +2,8 @@
 import { RES, type Art } from '../src/render/art/iso';
 import * as B from '../src/render/art/buildings';
 import * as W from '../src/render/art/works';
+import { JOBS, laborerArt } from '../src/render/art/laborers';
+import * as N from '../src/render/art/nature';
 import { palmArt, reedsArt, roadArt, rockArt, shrubArt } from '../src/render/art/land';
 import { PERSON_LOOKS, personArt } from '../src/render/art/people';
 
@@ -35,6 +37,14 @@ show('travaux statue', W.statueArt());
 for (const v of [0, 1]) show(`travaux ruine ${v}`, W.ruinArt(v));
 for (const f of [0, 2, 4]) show(`travaux feu ${f}`, W.flameArt(f));
 for (const s of [0, 1, 3, 6]) show(`pyramide ${s}`, W.pyramidArt(s));
+for (const size of [1, 2, 3]) for (const v of [0, 1, 2]) show(`nature falaise ${size}`, N.cliffArt(size, v));
+for (const v of [0, 1, 3, 4]) show(`nature herbe ${v}`, N.tuftArt(v));
+for (const v of [0, 1]) show(`nature craquelure ${v}`, N.crackArt(v));
+for (const v of [0, 1]) show(`nature lotus ${v}`, N.lilyArt(v));
+for (const v of [0, 1, 2]) for (const b of [false, true]) show(`nature barque ${v}`, N.boatArt(v, b));
+for (const f of [0, 1, 2, 3]) show(`nature ibis ${f}`, N.birdArt(f));
+show('nature hippo', N.hippoArt());
+for (const j of JOBS) for (const f of [0, 1, 2]) show(`nature ${j} ${f}`, laborerArt(j, f));
 for (const m of [5, 10, 15, 3, 7, 1, 0]) show(`route ${m}`, roadArt(m, false));
 for (const m of [5, 10, 15]) show(`royale ${m}`, roadArt(m, true));
 for (const [h, n] of [[14, 1], [14, 2], [26, 3], [26, 4], [40, 5], [40, 6]] as const) show(`rocher ${h}`, rockArt(h, n));

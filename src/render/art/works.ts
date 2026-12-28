@@ -83,11 +83,17 @@ function stripe(i: Iso, face: readonly Point[], from: number, to: number, color:
   i.poly([lerp(l0, r0, a), lerp(l0, r0, b), lerp(l1, r1, b), lerp(l1, r1, a)], color);
 }
 
-function flag(i: Iso, u: number, v: number, z: number, h: number, color: string): void {
+/** Mât nu : l'étoffe animée est ajoutée à l'affichage, voir MASTS. */
+function mast(i: Iso, u: number, v: number, z: number, h: number): void {
   const [x, y] = i.p(u, v, z);
   i.line([[x, y], [x, y - h]], C.wood, 1.4);
-  i.poly([[x, y - h], [x + 9, y - h + 2], [x + 6, y - h + 4], [x + 10, y - h + 7], [x, y - h + 6]], color);
 }
+
+/** Pied et hauteur des mâts de chaque bâtiment, avec la couleur de l'étoffe. */
+export const MASTS: Partial<Record<string, readonly { u: number; v: number; top: number; color: 'red' | 'blue' }[]>> = {
+  temple: [{ u: 0.36, v: 2.46, top: 76, color: 'red' }, { u: 0.94, v: 2.46, top: 76, color: 'red' }, { u: 2.06, v: 2.46, top: 76, color: 'blue' }, { u: 2.64, v: 2.46, top: 76, color: 'blue' }],
+  firehouse: [{ u: 0.4, v: 0.4, top: 51, color: 'red' }],
+};
 
 // --- Berges --------------------------------------------------------------------------------------
 
@@ -305,15 +311,73 @@ export const warehouseArt = (): Art =>
     });
     i.beams('left', 0.1, 2.85, 22, 3, 26);
     i.beams('left', 1.05, 1.05, 22, 3, 54);
-    // Marchandises dans la cour.
-    block(i, 1.35, 1.35, 0, 0.3, 8);
-    block(i, 1.68, 1.4, 0, 0.3, 8, '#cfbd93');
-    block(i, 1.48, 1.38, 8, 0.28, 7, '#e0d3b0');
-    for (let k = 0; k < 5; k++) i.jar(1.35 + (k % 3) * 0.2, 2.15 + Math.floor(k / 3) * 0.2, 0, 7, k % 2 ? '#9c5230' : C.clay);
-    for (const [u, v] of [[2.2, 1.5], [2.45, 1.45], [2.32, 1.7]] as const) i.sack(u, v, 0, 7, '#dcc391', '#8d5a3c');
-    i.box(2.15, 2.2, 0, 0.42, 0.34, 9, { wall: C.wood, top: '#a77a46' });
-    i.box(2.35, 2.48, 0, 0.36, 0.3, 8, { wall: '#8a5f36', top: '#b98a52' });
+    i.box(2.45, 2.5, 0, 0.36, 0.3, 8, { wall: '#8a5f36', top: '#b98a52' });
   }, 66);
+
+/** Réserve d'un bien dans la cour de l'entrepôt, de 1 (un peu) à 3 (pleine). */
+export const stackArt = (good: 'clay' | 'pottery' | 'papyrus' | 'stone', level: number): Art =>
+  drawArt(1, 26, (i) => {
+    const n = level * 3;
+    const at = (k: number): [number, number] => [0.14 + (k % 3) * 0.28, 0.2 + Math.floor((k % 6) / 3) * 0.3];
+    for (let k = 0; k < n; k++) {
+      const [u, v] = at(k);
+      const z = k >= 6 ? 8 : 0;
+      if (good === 'pottery') i.jar(u, v, z, 7, k % 2 ? '#9c5230' : C.clay);
+      else if (good === 'clay') i.sack(u, v, z, 6.6, '#cdb083', '#8d5a3c');
+      else if (good === 'stone') i.box(u - 0.1, v - 0.08, z, 0.25, 0.2, 7, { wall: k % 2 ? C.limestone : '#cfbd93', top: '#f0e6cd' });
+      else {
+        const [x, y] = i.p(u, v, z);
+        i.ctx.fillStyle = 'rgba(38,24,30,.2)';
+        i.ctx.fillRect(x - 5, y - 0.6, 12, 1.6);
+        for (let r = 0; r < 3; r++) {
+          i.line([[x - 5 + r, y - 1.6 - r * 1.8], [x + 5 + r, y + 0.6 - r * 1.8]], ['#e9dca8', '#f4ebc6', '#d9c98c'][r]!, 2.4);
+        }
+      }
+    }
+  }, 500 + level, 6);
+
+/** Assise en cours de pose sur la pyramide : `part` tiers de l'étage `stage`. */
+export const courseArt = (stage: number, part: number): Art =>
+  drawArt(7, 176, (i) => {
+    const m = 0.45 + stage * 0.5;
+    const size = 7 - 2 * m;
+    const z = stage * STEP_H;
+    const h = STEP_H * (part / 3);
+    const depth = size * (part === 1 ? 0.62 : 0.84);
+    const t = tower(i, m, m, z, size, depth, h, 0.05, '#d5bf92');
+    for (const [face, dark] of [[t.left, false], [t.right, true]] as const) {
+      const rows = part + 1;
+      for (let r = 1; r < rows; r++) i.line([lerp(face[0]!, face[3]!, r / rows), lerp(face[1]!, face[2]!, r / rows)], alpha('#5b442b', dark ? 0.35 : 0.28), 0.7);
+      const n = Math.round(size * 3.2);
+      for (let c = 1; c < n; c++) {
+        const a = lerp(face[0]!, face[1]!, c / n);
+        i.line([a, [a[0], a[1] - h * 0.5]], alpha('#5b442b', 0.24), 0.6);
+      }
+    }
+    // Blocs prêts sur le bord et bois d'échafaudage.
+    for (let k = 0; k < 3 + size; k++) block(i, m + 0.1 + i.d.next() * Math.max(0.1, size - 0.5), m + depth + i.d.next() * Math.max(0.05, size - depth - 0.3), z, 0.3, 7, shade('#d5bf92', i.d.range(-0.05, 0.2)));
+  }, 520 + stage * 3 + part, 22);
+
+export const FLAG_FRAMES = 4;
+
+/** Étendard qui claque au vent. Le pied de l'étoffe est en (0, 0). */
+export function flagArt(color: string, frame: number): Art {
+  const [canvas, ctx] = makeCanvas(20 * RES, 14 * RES);
+  ctx.scale(RES, RES);
+  ctx.translate(2, 3);
+  const t = (frame / FLAG_FRAMES) * Math.PI * 2;
+  const wave = (x: number): number => Math.sin(t + x * 0.55) * x * 0.16;
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  for (let x = 1; x <= 13; x++) ctx.lineTo(x, wave(x) + x * 0.12);
+  for (let x = 13; x >= 0; x--) ctx.lineTo(x - (x > 11 ? 3 : 0), wave(x) + 6.4 - x * 0.05);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = 'rgba(255,244,214,.55)';
+  ctx.fillRect(0.6, 2.4, 9, 1.2);
+  return { canvas, ax: 2, ay: 3 };
+}
 
 // --- Services ------------------------------------------------------------------------------------
 
@@ -371,7 +435,7 @@ export const templeArt = (): Art =>
     ctx.arc(gx, gy, 2.6, 0, Math.PI * 2);
     ctx.fill();
     i.door('left', gate, 2.32, 0, 5, 11, 23, C.gold, '#2e1d14');
-    for (const u of [0.36, 0.94, 2.06, 2.64]) flag(i, u, 2.46, 0, 76, u < 1.5 ? C.red : C.blue);
+    for (const u of [0.36, 0.94, 2.06, 2.64]) mast(i, u, 2.46, 0, 76);
     // Allée : deux petits obélisques et vasques.
     for (const u of [0.86, 2.14]) {
       const o = tower(i, u - 0.09, 2.62, 0, 0.18, 0.18, 34, 0.035, '#d8b98a');
@@ -438,7 +502,7 @@ export const firehouseArt = (): Art =>
     i.window('left', 0.18, 0.78, 0, 8, 19, 4, 5);
     i.line([i.p(0.9, 0.72, 0), i.p(0.8, 0.5, 30)], C.wood, 1.2);
     i.line([i.p(0.97, 0.66, 0), i.p(0.8, 0.38, 30)], C.wood, 1.2);
-    flag(i, 0.4, 0.4, 34, 17, C.red);
+    mast(i, 0.4, 0.4, 34, 17);
     i.jar(0.3, 0.92, 0, 7, C.teal);
     i.jar(0.5, 0.94, 0, 6, C.teal);
   }, 69, 18);
@@ -586,7 +650,7 @@ export const pyramidArt = (stage: number): Art =>
     const stone = done ? '#f0e4c6' : '#d5bf92';
     court(i, 7, done ? '#e0cfa2' : '#c9ab76', 0.85, 9);
     if (done) paved(i, 0.1, 0.1, 6.8, 6.8, 0.68, '#dcc899');
-    i.shadow(0.5, 0.5, 5.9, 5.9, stage * STEP_H * 0.75 + 10, 0.2);
+    if (stage > 0) i.shadow(0.5, 0.5, 5.9, 5.9, stage * STEP_H * 0.75 + 10, 0.2);
     for (let k = 0; k < stage; k++) {
       const m = 0.45 + k * 0.5;
       const size = 7 - 2 * m;

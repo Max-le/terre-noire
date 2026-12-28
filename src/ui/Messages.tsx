@@ -25,7 +25,7 @@ function Line({ e }: { e: LogEntry }) {
   if (e.tile < 0) return <li class={`message ${e.kind}`}>{body}</li>;
   return (
     <li class={`message ${e.kind}`}>
-      <button type="button" title="Voir l’endroit" onClick={() => game.view.camera.centerOn(xOf(e.tile), yOf(e.tile))}>{body}</button>
+      <button type="button" title="Voir l’endroit" onClick={() => game.view.camera.glideTo(xOf(e.tile) + 1, yOf(e.tile) + 1)}>{body}</button>
     </li>
   );
 }

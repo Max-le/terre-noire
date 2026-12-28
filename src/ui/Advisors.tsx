@@ -93,7 +93,7 @@ function City({ onClose }: { onClose: () => void }) {
             return (
               <li key={i.key} class={i.kind}>
                 {i.tile >= 0
-                  ? <button type="button" title="Voir l’endroit" onClick={() => { game.view.camera.centerOn(xOf(i.tile) + 1, yOf(i.tile) + 1); onClose(); }}>{body}</button>
+                  ? <button type="button" title="Voir l’endroit" onClick={() => { game.view.camera.glideTo(xOf(i.tile) + 1, yOf(i.tile) + 1); onClose(); }}>{body}</button>
                   : <p>{body}</p>}
               </li>
             );

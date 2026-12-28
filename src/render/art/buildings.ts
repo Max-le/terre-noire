@@ -28,7 +28,111 @@ function steps(i: Iso, u: number, v: number, du: number, dv: number, h: number, 
 
 // --- Maisons -------------------------------------------------------------------------------------
 
-const HOUSE_ART: ((i: Iso) => void)[] = [
+/** Dessins différents pour un même niveau, pour éviter les rues monotones. */
+export const HOUSE_VARIANTS = 3;
+
+interface Kit {
+  wall: string;
+  roof?: string;
+  bricks?: boolean;
+  /** Hauteurs du volume haut et du volume bas. */
+  high: number;
+  low: number;
+  door: string;
+  shutter?: string;
+  /** Bandes peintes sous le toit. */
+  bands?: readonly string[];
+  awning?: string;
+}
+
+function bands(i: Iso, side: 'left' | 'right', u: number, v: number, z: number, len: number, colors: readonly string[]): void {
+  const paint = (c: CanvasRenderingContext2D): void => {
+    colors.forEach((color, k) => {
+      c.fillStyle = alpha(side === 'left' ? color : shade(color, -0.3), 0.9);
+      c.fillRect(0, -z + k * 2.6, len, 2);
+    });
+  };
+  if (side === 'left') i.onLeft(u, v, 0, paint);
+  else i.onRight(u, v, 0, paint);
+}
+
+/** Maison en deux volumes, dans l'une de trois dispositions. */
+function dwelling(i: Iso, k: Kit, v: number): void {
+  const wall = v === 1 ? shade(k.wall, 0.05) : v === 2 ? shade(k.wall, -0.05) : k.wall;
+  const box = (u: number, w: number, z: number, du: number, dv: number, h: number): void =>
+    i.box(u, w, z, du, dv, h, { wall, top: k.roof, bricks: k.bricks, parapet: 3 });
+  const glass = k.shutter ?? '#38241a';
+  i.shadow(0.18, 0.18, 1.6, 1.45, k.high, 0.22);
+  if (v === 0) {
+    box(0.18, 0.18, 0, 0.84, 1.45, k.high);
+    i.beams('left', 0.18, 1.63, k.high - 4, 3, 23);
+    i.window('left', 0.18, 1.63, 0, 6, k.high * 0.55, 4, 5.5, glass);
+    i.window('left', 0.18, 1.63, 0, 17, k.high * 0.55, 4, 5.5, glass);
+    box(1.02, 0.18, 0, 0.76, 1.45, k.low);
+    i.beams('right', 1.78, 1.63, k.low - 4, 4, 42);
+    i.door('left', 1.02, 1.63, 0, 7, 8, 13.5, k.door);
+    i.window('right', 1.78, 1.63, 0, 9, 9.5, 4, 4.6, glass);
+    i.window('right', 1.78, 1.63, 0, 29, 9.5, 4, 4.6, glass);
+    if (k.bands) {
+      bands(i, 'left', 0.18, 1.63, k.high - 7, 27, k.bands);
+      bands(i, 'right', 1.78, 1.63, k.low - 7, 46, k.bands);
+    }
+    if (k.awning) i.awning(1.14, 0.34, 0.54, 0.8, k.low + 14, k.low + 10, k.awning, k.low - 1);
+    else i.sack(1.45, 0.9, k.low, 4);
+    i.jar(0.28, 1.82, 0, 7);
+    i.jar(0.5, 1.9, 0, 5.5, '#9c5230');
+  } else if (v === 1) {
+    box(0.18, 0.18, 0, 1.6, 0.8, k.high);
+    i.beams('right', 1.78, 0.98, k.high - 4, 3, 22);
+    i.window('right', 1.78, 0.98, 0, 9, k.high * 0.5, 4, 5.5, glass);
+    box(0.18, 0.98, 0, 1.6, 0.66, k.low);
+    i.beams('left', 0.18, 1.64, k.low - 4, 3, 48);
+    for (const s of [8, 22, 40]) i.window('left', 0.18, 0.98, k.low, s, (k.high - k.low) * 0.3, 4, Math.max(3.4, (k.high - k.low) * 0.36), glass);
+    i.door('left', 0.18, 1.64, 0, 30, 8, 13.5, k.door);
+    i.window('left', 0.18, 1.64, 0, 11, 9, 4, 5, glass);
+    if (k.bands) {
+      bands(i, 'left', 0.18, 1.64, k.low - 7, 51, k.bands);
+      bands(i, 'right', 1.78, 0.98, k.high - 7, 25, k.bands);
+    }
+    if (k.awning) i.awning(0.26, 1.02, 0.62, 0.5, k.low + 13, k.low + 9, k.awning, k.low - 1);
+    i.jar(1.5, 1.28, k.low, 5, '#9c5230');
+    i.jar(1.88, 1.2, 0, 6.5);
+    i.jar(1.9, 1.38, 0, 5, '#9c5230');
+    i.sack(0.3, 1.86, 0, 5.5);
+  } else {
+    box(0.18, 0.18, 0, 1.6, 1.45, k.low);
+    i.beams('left', 0.18, 1.63, k.low - 4, 3, 48);
+    i.door('left', 0.18, 1.63, 0, 10, 8, 13.5, k.door);
+    i.window('left', 0.18, 1.63, 0, 27, 9, 4, 5, glass);
+    i.window('left', 0.18, 1.63, 0, 40, 9, 4, 5, glass);
+    i.window('right', 1.78, 1.63, 0, 12, 9, 4, 5, glass);
+    i.window('right', 1.78, 1.63, 0, 32, 9, 4, 5, glass);
+    if (k.bands) {
+      bands(i, 'left', 0.18, 1.63, k.low - 7, 51, k.bands);
+      bands(i, 'right', 1.78, 1.63, k.low - 7, 46, k.bands);
+    }
+    box(0.88, 0.18, k.low, 0.9, 0.78, k.high - k.low + 5);
+    i.window('left', 0.88, 0.96, k.low, 6, 5, 4, 5, glass);
+    i.window('left', 0.88, 0.96, k.low, 18, 5, 4, 5, glass);
+    i.window('right', 1.78, 0.96, k.low, 10, 5, 4, 5, glass);
+    if (k.awning) i.awning(0.26, 0.9, 0.56, 0.6, k.low + 14, k.low + 10, k.awning, k.low - 1);
+    else {
+      // Linge au soleil.
+      i.line([i.p(0.3, 1.3, k.low + 11), i.p(0.8, 0.45, k.low + 12)], '#6d4a2c', 0.8);
+      for (let n = 0; n < 4; n++) {
+        const [x, y] = i.p(0.36 + n * 0.11, 1.2 - n * 0.19, k.low + 11);
+        i.ctx.fillStyle = ['#f3e6c8', C.red, '#e9d9b0', C.teal][n]!;
+        i.ctx.fillRect(x - 2, y, 4, 6);
+      }
+    }
+    i.jar(1.5, 1.35, k.low, 5.4);
+    i.jar(0.3, 1.86, 0, 7, '#9c5230');
+  }
+}
+
+type HouseArtist = (i: Iso, v: number) => void;
+
+const HOUSE_ART: HouseArtist[] = [
   // 0. Terrain à bâtir
   (i) => {
     yard(i, 2, C.sandDark, 0.4);
@@ -42,14 +146,15 @@ const HOUSE_ART: ((i: Iso) => void)[] = [
     for (let k = 0; k < 3; k++) i.box(0.85 + k * 0.02, 0.8, k * 3, 0.4 - k * 0.08, 0.3, 3, { wall: C.mudbrick });
   },
   // 1. Abri de roseaux
-  (i) => {
+  (i, v) => {
     yard(i, 2);
-    i.shadow(0.45, 0.45, 1.05, 1.05, 20);
-    const wall = '#b59a4e';
-    i.box(0.45, 0.45, 0, 1.05, 1.05, 15, { wall, top: '#c9ad5c' });
+    const [u, w, du, dv] = [[0.45, 0.45, 1.05, 1.05], [0.35, 0.5, 1.25, 0.9], [0.5, 0.35, 0.95, 1.2]][v]! as [number, number, number, number];
+    i.shadow(u, w, du, dv, 20);
+    const wall = ['#b59a4e', '#ab9350', '#bfa257'][v]!;
+    i.box(u, w, 0, du, dv, 15, { wall, top: '#c9ad5c' });
     const { ctx } = i;
-    const rods = (c: CanvasRenderingContext2D): void => {
-      for (let x = 1; x < 34; x += 2.1) {
+    const rods = (len: number) => (c: CanvasRenderingContext2D): void => {
+      for (let x = 1; x < len; x += 2.1) {
         c.strokeStyle = i.d.next() < 0.5 ? 'rgba(94,78,28,.5)' : 'rgba(240,220,150,.4)';
         c.lineWidth = 0.8;
         c.beginPath();
@@ -60,14 +165,14 @@ const HOUSE_ART: ((i: Iso) => void)[] = [
       c.strokeStyle = 'rgba(80,60,24,.7)';
       c.beginPath();
       c.moveTo(0, -10);
-      c.lineTo(34, -10);
+      c.lineTo(len, -10);
       c.stroke();
     };
-    i.onLeft(0.45, 1.5, 0, rods);
-    i.onRight(1.5, 1.5, 0, rods);
+    i.onLeft(u, w + dv, 0, rods(du * 32));
+    i.onRight(u + du, w + dv, 0, rods(dv * 32));
     // Toit de palmes en désordre.
     for (let k = 0; k < 46; k++) {
-      const [x, y] = i.p(i.d.range(0.35, 1.6), i.d.range(0.35, 1.6), i.d.range(15, 20));
+      const [x, y] = i.p(i.d.range(u - 0.1, u + du + 0.1), i.d.range(w - 0.1, w + dv + 0.1), i.d.range(15, 20));
       ctx.strokeStyle = mix('#8a8a3c', '#d9bd6a', i.d.next());
       ctx.lineWidth = 1.3;
       ctx.beginPath();
@@ -75,123 +180,93 @@ const HOUSE_ART: ((i: Iso) => void)[] = [
       ctx.lineTo(x + i.d.range(-9, 9), y + i.d.range(-1, 4.5));
       ctx.stroke();
     }
-    i.door('left', 0.45, 1.5, 0, 12, 7, 11, '#6e5a2a', '#33261a');
+    i.door('left', u, w + dv, 0, 10 + v * 3, 7, 11, '#6e5a2a', '#33261a');
     i.jar(1.72, 1.35, 0, 6);
+    if (v === 1) i.sack(0.3, 1.7, 0, 5);
+    if (v === 2) i.jar(1.6, 1.62, 0, 5, '#9c5230');
   },
   // 2. Hutte de torchis
-  (i) => {
+  (i, v) => {
     yard(i, 2);
-    i.shadow(0.35, 0.35, 1.25, 1.2, 24);
-    i.box(0.35, 0.35, 0, 1.25, 1.2, 21, { wall: C.mud, top: '#b98f58', parapet: 2 });
-    i.beams('left', 0.35, 1.55, 18, 4, 36);
-    i.beams('right', 1.6, 1.55, 18, 4, 34);
-    i.door('left', 0.35, 1.55, 0, 15, 8, 13);
-    i.window('right', 1.6, 1.55, 0, 16, 9, 4, 4);
+    const wall = [C.mud, '#9f7146', '#b28350'][v]!;
+    const [du, dv] = [[1.25, 1.2], [1.4, 0.95], [1.05, 1.35]][v]! as [number, number];
+    i.shadow(0.3, 0.3, du, dv, 24);
+    i.box(0.3, 0.3, 0, du, dv, 21, { wall, top: '#b98f58', parapet: 2 });
+    i.beams('left', 0.3, 0.3 + dv, 18, 4, du * 32 - 4);
+    i.beams('right', 0.3 + du, 0.3 + dv, 18, 4, dv * 32 - 4);
+    i.door('left', 0.3, 0.3 + dv, 0, du * 16 - 5 + v * 3, 8, 13);
+    i.window('right', 0.3 + du, 0.3 + dv, 0, dv * 16, 9, 4, 4);
     for (let k = 0; k < 16; k++) {
-      const [x, y] = i.p(i.d.range(0.5, 1.4), i.d.range(0.5, 1.4), 20);
+      const [x, y] = i.p(i.d.range(0.45, 0.15 + du), i.d.range(0.45, 0.15 + dv), 20);
       i.line([[x, y], [x + i.d.range(-7, 7), y + i.d.range(-1, 2)]], alpha('#dcc27a', 0.8), 1);
     }
-    i.jar(0.3, 1.78, 0, 6);
-    i.jar(0.5, 1.86, 0, 5, '#9c5230');
+    if (v === 1) i.box(0.35, 1.4, 0, 0.6, 0.36, 10, { wall: '#b59a4e', top: '#c9ad5c' });
+    if (v === 2) i.jar(1.5, 1.1, 0, 7, '#9c5230');
+    i.jar(0.26, 1.82, 0, 6);
+    i.jar(1.72, 1.62, 0, 5, '#9c5230');
   },
   // 3. Maison de briques
-  (i) => {
+  (i, v) => {
     yard(i, 2);
-    i.shadow(0.2, 0.2, 1.55, 1.4, 30);
-    i.box(0.2, 0.2, 0, 0.8, 1.4, 31, { wall: C.mudbrick, bricks: true, parapet: 3 });
-    i.beams('left', 0.2, 1.6, 27, 3, 22);
-    i.window('left', 0.2, 1.6, 0, 8, 17, 4, 5);
-    i.box(1, 0.2, 0, 0.75, 1.4, 21, { wall: shade(C.mudbrick, 0.06), bricks: true, parapet: 3 });
-    i.beams('right', 1.75, 1.6, 17, 4, 40);
-    i.door('left', 1, 1.6, 0, 7, 8, 13);
-    i.window('right', 1.75, 1.6, 0, 10, 9, 4, 4);
-    i.window('right', 1.75, 1.6, 0, 28, 9, 4, 4);
-    i.jar(0.28, 1.8, 0, 7);
-    i.jar(0.5, 1.88, 0, 5.5, '#9c5230');
-    i.sack(1.45, 0.9, 21, 4);
+    dwelling(i, { wall: C.mudbrick, bricks: true, high: 31, low: 21, door: C.wood }, v);
   },
   // 4. Maison blanchie
-  (i) => {
+  (i, v) => {
     yard(i, 2, '#cdb083', 0.6);
-    i.shadow(0.15, 0.15, 1.65, 1.5, 34);
-    i.box(0.15, 0.15, 0, 0.9, 1.5, 36, { wall: C.plaster, top: '#e6d3ab', parapet: 3 });
-    i.beams('left', 0.15, 1.65, 31, 3, 26);
-    i.window('left', 0.15, 1.65, 0, 6, 20, 4, 6, C.blue);
-    i.window('left', 0.15, 1.65, 0, 18, 20, 4, 6, C.blue);
-    i.box(1.05, 0.15, 0, 0.75, 1.5, 23, { wall: C.plaster, top: '#e6d3ab', parapet: 3 });
-    i.onLeft(1.05, 1.65, 0, (c) => {
-      c.fillStyle = alpha(C.red, 0.85);
-      c.fillRect(0, -5, 24, 2);
-    });
-    i.door('left', 1.05, 1.65, 0, 7, 8, 14, C.red, '#3a2417');
-    i.window('right', 1.8, 1.65, 0, 9, 11, 4, 5, C.blue);
-    i.window('right', 1.8, 1.65, 0, 29, 11, 4, 5, C.blue);
-    i.awning(1.15, 0.35, 0.55, 0.75, 37, 33, C.red, 22);
-    i.jar(0.3, 1.85, 0, 7, C.clay);
+    const accent = [C.red, C.blue, C.ochre][v]!;
+    dwelling(i, { wall: C.plaster, roof: '#e6d3ab', high: 35, low: 23, door: accent, shutter: C.blue, awning: accent }, v);
   },
   // 5. Maison à étage
-  (i) => {
+  (i, v) => {
     yard(i, 2, '#cdb083', 0.65);
-    i.shadow(0.12, 0.12, 1.7, 1.6, 46);
-    i.box(0.12, 0.12, 0, 1.7, 1.6, 26, { wall: C.plaster, top: '#e6d3ab', parapet: 3 });
-    i.box(0.12, 0.12, 26, 1.05, 1.1, 22, { wall: C.lime, top: '#ead9b4', parapet: 3 });
-    i.onLeft(0.12, 1.72, 0, (c) => {
-      c.fillStyle = alpha(C.ochre, 0.9);
-      c.fillRect(0, -24, 54, 2);
-      c.fillStyle = alpha(C.blue, 0.9);
-      c.fillRect(0, -21.4, 54, 1.2);
-    });
-    i.onRight(1.82, 1.72, 0, (c) => {
-      c.fillStyle = alpha(shade(C.ochre, -0.3), 0.9);
-      c.fillRect(0, -24, 51, 2);
-      c.fillStyle = alpha(shade(C.blue, -0.3), 0.9);
-      c.fillRect(0, -21.4, 51, 1.2);
-    });
-    i.door('left', 0.12, 1.72, 0, 22, 9, 15, C.blue, '#3a2417');
-    i.window('left', 0.12, 1.72, 0, 8, 9, 4, 6, C.blue);
-    i.window('left', 0.12, 1.72, 0, 42, 9, 4, 6, C.blue);
-    i.window('left', 0.12, 1.22, 26, 8, 8, 4, 7, C.blue);
-    i.window('left', 0.12, 1.22, 26, 20, 8, 4, 7, C.blue);
-    i.window('right', 1.17, 1.22, 26, 14, 8, 4, 7, C.blue);
-    i.window('right', 1.82, 1.72, 0, 12, 9, 4, 6, C.blue);
-    i.window('right', 1.82, 1.72, 0, 34, 9, 4, 6, C.blue);
-    i.awning(1.2, 0.3, 0.5, 0.8, 42, 37, C.blue, 25);
-    i.jar(0.3, 1.88, 0, 7, C.clay);
-    i.jar(0.48, 1.93, 0, 5, C.teal);
+    const accent = [C.blue, C.red, C.teal][v]!;
+    dwelling(i, { wall: C.lime, roof: '#ead9b4', high: 46, low: 27, door: accent, shutter: C.blue, awning: accent, bands: [C.ochre, accent] }, v);
+    if (v === 1) i.palm(0.12, 1.9, 24, -0.1);
   },
   // 6. Belle demeure
-  (i) => {
+  (i, v) => {
     yard(i, 2, '#cbb98f', 0.8);
     i.shadow(0.1, 0.1, 1.75, 1.7, 54);
-    i.palm(0.35, 1.72, 34, -0.1);
+    const accent = [C.teal, C.red, C.blue][v]!;
+    if (v !== 1) i.palm(0.35, 1.72, 34, -0.1);
     i.box(0.1, 0.1, 0, 1.75, 1.45, 30, { wall: C.lime, top: '#ead9b4', parapet: 3.4 });
-    i.box(0.1, 0.1, 30, 1.2, 1, 24, { wall: '#fbf4e2', top: '#eddcb8', parapet: 3.4 });
-    for (const [u, v, z, w] of [[0.1, 1.55, 27, 56], [0.1, 1.1, 51, 38]] as const) {
-      i.onLeft(u, v, z, (c) => {
-        for (let x = 0; x < w - 3; x += 5) {
-          c.fillStyle = [C.red, C.blue, C.ochre, C.teal][(x / 5) % 4]!;
+    const tu = v === 2 ? 0.55 : 0.1;
+    i.box(tu, 0.1, 30, 1.2, 1, 24, { wall: '#fbf4e2', top: '#eddcb8', parapet: 3.4 });
+    for (const [u, w, z, len] of [[0.1, 1.55, 27, 56], [tu, 1.1, 51, 38]] as const) {
+      i.onLeft(u, w, z, (c) => {
+        for (let x = 0; x < len - 3; x += 5) {
+          c.fillStyle = [C.red, C.blue, C.ochre, C.teal][((x / 5) + v) % 4]!;
           c.fillRect(x + 1, -2, 3.4, 2.8);
         }
       });
     }
     i.door('left', 0.1, 1.55, 0, 30, 10, 17, C.gold, '#3a2417');
     for (const s of [8, 18, 46]) i.window('left', 0.1, 1.55, 0, s, 11, 4, 7, C.blue);
-    for (const s of [8, 22]) i.window('left', 0.1, 1.1, 30, s, 8, 5, 8, C.blue);
+    for (const s of [8, 22]) i.window('left', tu, 1.1, 30, s, 8, 5, 8, C.blue);
     for (const s of [10, 24, 38]) i.window('right', 1.85, 1.55, 0, s, 11, 4, 7, C.blue);
-    i.window('right', 1.3, 1.1, 30, 13, 8, 5, 8, C.blue);
-    i.awning(1.34, 0.25, 0.42, 0.85, 47, 42, C.teal, 29);
+    i.window('right', tu + 1.2, 1.1, 30, 13, 8, 5, 8, C.blue);
+    if (v === 2) i.awning(0.14, 0.25, 0.36, 0.8, 47, 42, accent, 29);
+    else i.awning(1.34, 0.25, 0.42, 0.85, 47, 42, accent, 29);
     i.jar(1.5, 1.78, 0, 7, C.teal);
     i.jar(1.68, 1.72, 0, 6, C.clay);
+    if (v === 1) {
+      bush(i, 0.3, 1.78, 5);
+      bush(i, 0.55, 1.86, 4.4);
+      bush(i, 1.2, 1.84, 4.8);
+    }
   },
   // 7. Villa
-  (i) => {
+  (i, v) => {
     yard(i, 2, '#a9a765', 0.75);
+    const accent = [C.blue, C.red, C.teal][v]!;
+    const pillar = [C.red, C.teal, C.blue][v]!;
     i.shadow(0.05, 0.05, 1.85, 1.35, 60);
     i.palm(0.2, 1.2, 40, -0.12);
     i.box(0.08, 0.08, 0, 1.84, 1.05, 34, { wall: '#fbf4e2', top: '#eddcb8', parapet: 3.6 });
-    i.box(0.3, 0.12, 34, 1.15, 0.78, 25, { wall: '#fffaf0', top: '#f1e2c0', parapet: 3.6 });
+    const tu = [0.3, 0.62, 0.12][v]!;
+    i.box(tu, 0.12, 34, 1.15, 0.78, 25, { wall: '#fffaf0', top: '#f1e2c0', parapet: 3.6 });
     i.onLeft(0.08, 1.13, 0, (c) => {
-      c.fillStyle = C.blue;
+      c.fillStyle = accent;
       c.fillRect(0, -31, 59, 3);
       for (let x = 2; x < 57; x += 6) {
         c.fillStyle = C.gold;
@@ -202,22 +277,23 @@ const HOUSE_ART: ((i: Iso) => void)[] = [
     i.box(0.4, 1.13, 25, 1.2, 0.3, 4, { wall: '#fbf4e2', top: '#eddcb8' });
     for (const u of [0.45, 0.72, 1.28, 1.55]) {
       const [x, y] = i.p(u, 1.4, 0);
-      i.ctx.fillStyle = C.red;
+      i.ctx.fillStyle = pillar;
       i.ctx.fillRect(x - 1.6, y - 25, 3.2, 25);
       i.ctx.fillStyle = 'rgba(255,240,210,.35)';
       i.ctx.fillRect(x - 1.6, y - 25, 1.1, 25);
-      i.ctx.fillStyle = C.teal;
+      i.ctx.fillStyle = C.gold;
       i.ctx.fillRect(x - 2.4, y - 27, 4.8, 2.6);
     }
     i.door('left', 0.08, 1.13, 0, 25, 11, 19, C.gold, '#3a2417');
-    for (const s of [10, 22]) i.window('left', 0.3, 0.9, 34, s, 9, 5, 8, C.blue);
+    for (const s of [10, 22]) i.window('left', tu, 0.9, 34, s, 9, 5, 8, C.blue);
     for (const s of [9, 21]) i.window('right', 1.92, 1.13, 0, s, 13, 4, 8, C.blue);
-    i.awning(1.5, 0.2, 0.36, 0.62, 52, 47, C.red, 33);
+    if (v !== 1) i.awning(1.5, 0.2, 0.36, 0.62, 52, 47, accent, 33);
+    else i.awning(0.14, 0.2, 0.36, 0.62, 52, 47, accent, 33);
     // Bassin et jardin.
     i.slab(0.75, 1.55, 0.6, 0.32, 0.6, '#d9cba6', alpha('#6b4a2c', 0.6));
     i.slab(0.8, 1.59, 0.5, 0.24, 0.6, C.water);
     i.line([i.p(0.88, 1.7, 0.6), i.p(1.1, 1.7, 0.6)], alpha(C.foam, 0.8), 0.8);
-    for (const [u, v] of [[1.6, 1.65], [1.8, 1.5], [0.35, 1.75], [0.55, 1.85]] as const) bush(i, u, v, 5);
+    for (const [u, w] of [[1.6, 1.65], [1.8, 1.5], [0.35, 1.75], [0.55, 1.85]] as const) bush(i, u, w, 5);
     i.palm(1.72, 1.8, 26, 0.16);
   },
 ];
@@ -237,7 +313,7 @@ function bush(i: Iso, u: number, v: number, r: number): void {
   }
 }
 
-export const houseArt = (level: number): Art => drawArt(2, 78, HOUSE_ART[level]!, 40 + level);
+export const houseArt = (level: number, variant = 0): Art => drawArt(2, 78, (i) => HOUSE_ART[level]!(i, variant), 40 + level + variant * 17);
 
 // --- Eau et nourriture ---------------------------------------------------------------------------
 
@@ -387,10 +463,34 @@ export const granaryArt = (): Art =>
     silo(i, 0.82, 1.62, 15, 47, color);
     silo(i, 1.68, 1.72, 16, 50, color);
     steps(i, 2.5, 1.15, 0.3, 0.5, 6, 3, C.mudbrick);
-    for (const [u, v, s] of [[2.55, 2.1, 8], [2.72, 2.3, 7], [2.4, 2.45, 8], [2.2, 2.66, 7]] as const) i.sack(u, v, 0, s, '#dcc391', C.wheat);
     i.jar(0.6, 2.72, 0, 9);
     i.jar(0.86, 2.78, 0, 8, '#9c5230');
   }, 21);
+
+/** Sacs devant le grenier, de plus en plus nombreux (1 à 3). */
+export const grainPileArt = (level: number): Art =>
+  drawArt(3, 66, (i) => {
+    const spots = [[2.55, 2.1, 8], [2.72, 2.3, 7], [2.4, 2.45, 8], [2.2, 2.66, 7], [2.62, 1.85, 8], [1.95, 2.72, 8], [2.74, 2.05, 7], [1.7, 2.78, 7], [2.3, 2.3, 7]] as const;
+    for (const [u, v, s] of spots.slice(0, level * 3)) i.sack(u, v, 0, s, '#dcc391', C.wheat);
+    if (level === 3) i.sack(2.5, 2.24, 8, 7, '#dcc391', C.wheat);
+  }, 22);
+
+/** Gerbes devant une ferme dont la récolte attend. */
+export const sheafArt = (): Art =>
+  drawArt(3, 40, (i) => {
+    for (const [u, v, h] of [[1.05, 0.95, 13], [1.25, 0.72, 11], [0.8, 1.02, 12], [1.45, 0.98, 10]] as const) {
+      const [x, y] = i.p(u, v);
+      i.ctx.fillStyle = 'rgba(38,24,30,.24)';
+      i.ctx.beginPath();
+      i.ctx.ellipse(x + 2, y, h * 0.6, h * 0.24, 0, 0, Math.PI * 2);
+      i.ctx.fill();
+      for (let k = 0; k < 16; k++) {
+        const t = k / 15 - 0.5;
+        i.line([[x + t * h * 0.7, y], [x + t * h * 1.1 + i.d.range(-1, 1), y - h * i.d.range(0.85, 1.1)]], mix('#c9962f', '#f4d98a', i.d.next()), 1.2);
+      }
+      i.line([[x - h * 0.34, y - h * 0.45], [x + h * 0.34, y - h * 0.45]], '#8a5a2a', 1.4);
+    }
+  }, 23, 8);
 
 export const marketArt = (): Art =>
   drawArt(2, 54, (i) => {

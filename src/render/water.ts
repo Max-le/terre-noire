@@ -30,6 +30,9 @@ uniform sampler2D uNoise;
 uniform float uLevel;
 uniform float uTime;
 uniform float uCalm;
+uniform float uSilt;
+uniform float uGreen;
+uniform float uGold;
 void main() {
   vec4 d = texture(uData, vCell / ${SIZE}.0);
   float n = texture(uNoise, vCell * 0.061).r - 0.5;
@@ -42,11 +45,20 @@ void main() {
   vec3 earth = mix(vec3(0.80, 0.70, 0.52), vec3(0.17, 0.11, 0.06), smoothstep(0.25, 0.75, rich));
   float ea = soil * mix(0.5, 0.42, rich);
   vec4 c = vec4(earth * ea, ea);
+  // La plaine reverdit après la crue, puis jaunit à la moisson. Rien ne pousse sur une terre épuisée.
+  float m = texture(uNoise, vCell * 0.21 + 0.4).r;
+  float grow = soil * smoothstep(0.35, 0.85, rich) * uGreen * smoothstep(0.34, 0.60, m);
+  vec3 herb = mix(vec3(0.36, 0.47, 0.17), vec3(0.72, 0.58, 0.26), uGold);
+  float ga = grow * 0.62;
+  c = vec4(herb * ga, ga) + c * (1.0 - ga);
 
   float water = smoothstep(-0.10, 0.10, depth);
   if (water > 0.001) {
     float k = clamp(depth / 4.2, 0.0, 1.0);
-    vec3 w = mix(vec3(0.40, 0.60, 0.54), vec3(0.13, 0.38, 0.47), smoothstep(0.0, 1.0, k));
+    vec3 clear = mix(vec3(0.40, 0.60, 0.54), vec3(0.13, 0.38, 0.47), smoothstep(0.0, 1.0, k));
+    // En crue, le fleuve charrie le limon rouge des hauts plateaux.
+    vec3 muddy = mix(vec3(0.60, 0.48, 0.32), vec3(0.39, 0.35, 0.25), smoothstep(0.0, 1.0, k));
+    vec3 w = mix(clear, muddy, uSilt * (0.72 + n * 0.5));
     if (uCalm < 0.5) {
       float a = texture(uNoise, vCell * vec2(0.17, 0.09) + vec2(uTime * 0.006, uTime * 0.021)).r;
       float b = texture(uNoise, vCell * vec2(0.23, 0.13) + vec2(-uTime * 0.009, uTime * 0.014)).r;
@@ -71,12 +83,49 @@ const RIVER_GROUND = 5;
 const EDGE_GROUND = 19.6;
 const DRY_GROUND = 25;
 
+/** Aspect de la nature à un moment de l'année. */
+export interface SeasonLook {
+  silt: number;
+  green: number;
+  gold: number;
+  /** Voile de lumière : rouge, vert, bleu et force. */
+  light: readonly [number, number, number, number];
+}
+
+/** Repères au début de chaque mois ; on passe de l'un à l'autre sans à-coup. */
+const YEAR: readonly SeasonLook[] = [
+  { silt: 0.35, green: 0.0, gold: 1.0, light: [0.55, 0.72, 0.95, 0.03] },
+  { silt: 1.0, green: 0.1, gold: 0.5, light: [0.5, 0.7, 0.95, 0.055] },
+  { silt: 0.9, green: 0.2, gold: 0.0, light: [0.5, 0.7, 0.95, 0.055] },
+  { silt: 0.6, green: 0.45, gold: 0.0, light: [0.6, 0.78, 0.92, 0.04] },
+  { silt: 0.2, green: 0.8, gold: 0.0, light: [0.8, 0.9, 0.7, 0.02] },
+  { silt: 0.05, green: 1.0, gold: 0.0, light: [0.9, 0.95, 0.7, 0.02] },
+  { silt: 0.0, green: 1.0, gold: 0.05, light: [1.0, 0.95, 0.7, 0.02] },
+  { silt: 0.0, green: 1.0, gold: 0.25, light: [1.0, 0.92, 0.62, 0.03] },
+  { silt: 0.0, green: 0.95, gold: 0.65, light: [1.0, 0.85, 0.5, 0.045] },
+  { silt: 0.0, green: 0.8, gold: 0.95, light: [1.0, 0.8, 0.42, 0.06] },
+  { silt: 0.0, green: 0.55, gold: 1.0, light: [1.0, 0.76, 0.42, 0.06] },
+  { silt: 0.05, green: 0.25, gold: 1.0, light: [0.95, 0.74, 0.5, 0.045] },
+];
+
+/** `month` de 1 à 12, `part` : avancement dans le mois, de 0 à 1. */
+export function seasonLook(month: number, part: number): SeasonLook {
+  const a = YEAR[month - 1]!;
+  const b = YEAR[month % 12]!;
+  const mix = (p: number, q: number): number => p + (q - p) * part;
+  return {
+    silt: mix(a.silt, b.silt), green: mix(a.green, b.green), gold: mix(a.gold, b.gold),
+    light: [mix(a.light[0], b.light[0]), mix(a.light[1], b.light[1]), mix(a.light[2], b.light[2]), mix(a.light[3], b.light[3])],
+  };
+}
+
 /** Eau et fertilité, dessinées en un seul maillage sur les cases qui peuvent être mouillées. */
 export class WaterLayer {
   readonly mesh: Mesh<MeshGeometry, Shader>;
   private readonly pixels = new Uint8Array(CELLS * 4);
   private readonly data: BufferImageSource;
-  private readonly noise: BufferImageSource;
+  /** Partagé avec la couche du ciel. */
+  readonly noise: BufferImageSource;
   private readonly uniforms: UniformGroup;
 
   constructor(map: MapState, noise: Float32Array, calm: boolean) {
@@ -94,6 +143,9 @@ export class WaterLayer {
       uLevel: { value: 8, type: 'f32' },
       uTime: { value: 0, type: 'f32' },
       uCalm: { value: calm ? 1 : 0, type: 'f32' },
+      uSilt: { value: 0, type: 'f32' },
+      uGreen: { value: 0, type: 'f32' },
+      uGold: { value: 0, type: 'f32' },
     });
     const shader = new Shader({
       glProgram: GlProgram.from({ vertex: VERTEX, fragment: FRAGMENT, name: 'eau' }),
@@ -121,11 +173,14 @@ export class WaterLayer {
     this.data.update();
   }
 
-  /** Niveau en coudées, temps en secondes. */
-  animate(level: number, time: number): void {
-    const u = this.uniforms.uniforms as { uLevel: number; uTime: number };
+  /** Niveau en coudées, temps en secondes, couleurs de saison de 0 à 1. */
+  animate(level: number, time: number, season: SeasonLook): void {
+    const u = this.uniforms.uniforms as { uLevel: number; uTime: number; uSilt: number; uGreen: number; uGold: number };
     u.uLevel = level;
     u.uTime = time;
+    u.uSilt = season.silt;
+    u.uGreen = season.green;
+    u.uGold = season.gold;
   }
 
   destroy(): void {
