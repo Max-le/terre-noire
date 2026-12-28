@@ -13,6 +13,7 @@ import * as B from './art/buildings';
 import * as W from './art/works';
 import { JOBS, LABOR_FRAMES, laborerArt } from './art/laborers';
 import { palmArt, reedsArt, roadArt, shrubArt } from './art/land';
+import * as F from './art/fauna';
 import * as N from './art/nature';
 import { C } from './art/palette';
 import { PERSON_LOOKS, WALK_FRAMES, personArt, type PersonLook } from './art/people';
@@ -59,6 +60,10 @@ export function buildAtlas(): Atlas {
   }
   for (let f = 0; f < N.BIRD_FRAMES; f++) atlas.add(`bird-${f}`, N.birdArt(f));
   atlas.add('hippo', N.hippoArt());
+  atlas.add('croc', F.crocArt());
+  for (let c = 0; c < F.CAT_COATS; c++) for (let f = 0; f < F.CAT_FRAMES; f++) atlas.add(`cat-${c}-${f}`, F.catArt(c, f));
+  for (let f = 0; f < F.GAZELLE_FRAMES; f++) atlas.add(`gazelle-${f}`, F.gazelleArt(f));
+  for (let f = 0; f < F.WADER_FRAMES; f++) atlas.add(`wader-${f}`, F.waderArt(f));
   for (const job of JOBS) for (let f = 0; f < LABOR_FRAMES; f++) atlas.add(`work-${job}-${f}`, laborerArt(job, f));
   for (let l = 1; l <= 3; l++) {
     atlas.add(`grain-pile-${l}`, B.grainPileArt(l));

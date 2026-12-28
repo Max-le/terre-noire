@@ -11,6 +11,7 @@ import { BIRD_FRAMES } from './art/nature';
 import { WALK_FRAMES } from './art/people';
 import type { Atlas, Stamp } from './atlas';
 import type { Camera } from './camera';
+import { Fauna } from './fauna';
 import { riverCourse, scatter } from './scenery';
 
 interface Hand {
@@ -66,15 +67,19 @@ export class Ambient {
   private nextFlock = 6;
   private course: { along: 'x' | 'y'; center: number[] } | null = null;
   private spawnClock = 0;
+  private readonly fauna: Fauna;
 
   constructor(
     private readonly atlas: Atlas,
     private readonly things: Container,
     private readonly flat: Container,
     private readonly sky: Container,
-  ) {}
+  ) {
+    this.fauna = new Fauna(atlas, things, flat);
+  }
 
   attach(w: World): void {
+    this.fauna.attach(w);
     this.course = riverCourse(w.s.map);
     for (let k = 0; k < 3; k++) {
       this.boats.push({
@@ -99,6 +104,7 @@ export class Ambient {
   }
 
   clear(): void {
+    this.fauna.clear();
     for (const c of this.crews.values()) for (const h of c.hands) h.sprite.destroy();
     for (const p of this.people) p.sprite.destroy();
     for (const b of this.boats) b.sprite.destroy();
@@ -127,6 +133,7 @@ export class Ambient {
 
   /** À appeler quand la simulation a avancé : poste ou retire les équipes. */
   syncCrews(w: World, visible: boolean): void {
+    this.fauna.sync(w, visible);
     for (const [id, crew] of this.crews) {
       if (w.get(id) && visible) continue;
       for (const h of crew.hands) h.sprite.destroy();
@@ -174,6 +181,7 @@ export class Ambient {
     this.sail(dt * Math.min(2, pace || 0.25), now);
     this.walk(w, flow);
     this.fly(dt, now, camera);
+    this.fauna.update(w, now, dt, dt * Math.min(2, pace));
     for (const h of this.hippos) {
       const t = (now / 1000 + h.phase) % 26;
       h.sprite.alpha = Math.max(0, Math.min(1, t < 13 ? t : 14 - t));
