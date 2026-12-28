@@ -16,5 +16,13 @@ if (city) {
   await page.evaluate(() => window.__game.view.camera.centerOn(27, 31));
   await page.waitForTimeout(5000);
   await page.screenshot({ path: 'docs/ville.jpg', type: 'jpeg', quality: 86 });
+  // La même ville sans l'interface, vue de plus loin.
+  await page.keyboard.press('h');
+  await page.evaluate(() => {
+    window.__game.view.camera.zoom = 0.72;
+    window.__game.view.camera.centerOn(35, 34);
+  });
+  await page.waitForTimeout(6500);
+  await page.screenshot({ path: 'docs/contemplation.jpg', type: 'jpeg', quality: 84 });
 }
 await browser.close();

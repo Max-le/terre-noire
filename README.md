@@ -95,6 +95,10 @@ Le bac à sable propose les trois cartes, tous les bâtiments, sans objectif ni 
 
 ![Un quartier de la mission 2](docs/ville.jpg)
 
+La touche `H` masque l'interface. Si la souris se repose, la vue se promène toute seule au-dessus de la ville.
+
+![La même ville en mode contemplation](docs/contemplation.jpg)
+
 ## Sauvegardes
 
 Les parties sont enregistrées dans le navigateur (IndexedDB), avec un numéro de version. Le jeu
