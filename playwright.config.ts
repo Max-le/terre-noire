@@ -22,7 +22,7 @@ export default defineConfig({
   },
   webServer: {
     // Les tests portent sur la version construite, celle que l'on livre.
-    command: `npm run build && npx vite preview --port ${PORT} --strictPort`,
+    command: `npm run build && npx vite preview --port ${PORT} --strictPort --bypass-lock`,
     url: `http://localhost:${PORT}`,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,

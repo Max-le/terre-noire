@@ -19,6 +19,14 @@ npm run dev
 
 Ouvrez ensuite l'adresse affichée, en général http://localhost:5173.
 
+Pour jouer depuis une autre machine du même réseau, sans rien y installer, lancez ceci sur celle qui a le
+projet, puis ouvrez dans l'autre l'adresse « Network » affichée. Le jeu tourne entièrement dans le
+navigateur : seule la machine où l'on regarde compte pour la vitesse.
+
+```
+npm run lan
+```
+
 ## Jouer
 
 Commencez par **Premiers pas**, le tutoriel. Il dure environ cinq minutes.
@@ -106,6 +114,9 @@ carte graphique utilisable, où un chiffre n'aurait pas de sens. Pour la faire :
 npm install
 npm run bench
 ```
+
+Sans rien installer sur le Mac : `npm run lan` sur la machine qui a le projet, puis l'adresse « Network »
+suivie de `?bench` dans le navigateur du Mac.
 
 La page s'ouvre : cliquez sur « Lancer la mesure » et laissez la fenêtre visible 35 secondes. La scène
 est toujours la même (une grande ville, 1 000 passants plus quelques travailleurs, un trajet de caméra
