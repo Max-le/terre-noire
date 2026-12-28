@@ -1,3 +1,4 @@
+import { PALACE } from '../data/balance';
 import type { BuildingType, LaborGroup, MenuGroup } from '../data/buildings';
 import { EVENTS, type EventId } from '../data/events';
 import type { Good } from '../data/goods';
@@ -123,7 +124,8 @@ export const REFUSAL_TEXT: Record<Refusal, string> = {
   royalRoad: 'La route royale appartient au palais.',
   nothing: 'Rien à faire ici.',
   granary: 'Il faut un grenier ouvert avec de la place.',
-  noGrain: 'Il faut 400 grains dans un même grenier.',
+  noGrain: 'Il n’y a pas assez de grain en réserve.',
+  fullLoad: `Il faut ${PALACE.amount} grains dans un même grenier.`,
   busy: 'La caravane du palais est déjà en route.',
   wait: 'Il faut laisser passer un peu de temps.',
   open: 'Cette route est déjà ouverte.',
@@ -148,7 +150,7 @@ export const LOG_TEXT: Record<string, (p: P) => string> = {
   'house.decay.beauty': () => 'Des maisons déclinent : leur quartier s’est enlaidi.',
   'house.decay.papyrus': () => 'Des maisons déclinent : elles n’ont plus de papyrus.',
   'fire.start': (p) => `Au feu ! ${BUILDING_TEXT[p.type as BuildingType].name} en flammes.`,
-  'fire.out': (p) => `Feu éteint : ${BUILDING_TEXT[p.type as BuildingType].name.toLowerCase()} sauvé de justesse.`,
+  'fire.out': (p) => `Le feu est éteint à temps (${BUILDING_TEXT[p.type as BuildingType].name.toLowerCase()}).`,
   'fire.ruin': (p) => `${BUILDING_TEXT[p.type as BuildingType].name} : il ne reste que des ruines.`,
   'illness.start': () => 'Une maladie se déclare. Le médecin doit passer.',
   'favor.low': () => 'Les dieux sont mécontents : la prochaine crue s’annonce mal.',

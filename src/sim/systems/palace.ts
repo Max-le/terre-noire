@@ -7,7 +7,7 @@ import { tradeAt } from './trade';
 
 /** Le palais échange du grain contre de l'argent, dans les deux sens. Une seule caravane à la fois. */
 export type PalaceDeal = Extract<Deal, 'palaceSells' | 'palaceBuys'>;
-export type PalaceRefusal = 'granary' | 'busy' | 'money' | 'noGrain';
+export type PalaceRefusal = 'granary' | 'busy' | 'money' | 'fullLoad';
 
 const caravanOut = (w: World): boolean => w.s.walkers.some((a) => a.kind === 'merchant' && a.deal !== 'trade' && a.id > 0);
 
@@ -30,8 +30,8 @@ export function palaceRefusal(w: World, deal: PalaceDeal): PalaceRefusal | null 
   if (caravanOut(w)) return 'busy';
   if (deal === 'palaceSells' && w.s.money < PALACE.sellsAt) return 'money';
   const granary = granaryFor(w, deal);
-  if (!granary) return deal === 'palaceBuys' ? 'noGrain' : 'granary';
-  if (deal === 'palaceBuys' && granary.stock!.grain < PALACE.amount) return 'noGrain';
+  if (!granary) return deal === 'palaceBuys' ? 'fullLoad' : 'granary';
+  if (deal === 'palaceBuys' && granary.stock!.grain < PALACE.amount) return 'fullLoad';
   return null;
 }
 

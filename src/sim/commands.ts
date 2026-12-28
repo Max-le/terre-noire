@@ -29,7 +29,7 @@ export type Command =
 
 export type Refusal =
   | 'outside' | 'occupied' | 'locked' | 'money' | 'needDry' | 'needPlain' | 'needRiver' | 'needRock' | 'needReeds'
-  | 'nearPlain' | 'royalRoad' | 'nothing' | 'granary' | 'noGrain' | 'busy' | 'wait' | 'open' | 'invalid';
+  | 'nearPlain' | 'royalRoad' | 'nothing' | 'granary' | 'noGrain' | 'fullLoad' | 'busy' | 'wait' | 'open' | 'invalid';
 
 export type Result = { ok: true; cost: number } | { ok: false; reason: Refusal };
 
