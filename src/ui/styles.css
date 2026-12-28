@@ -278,7 +278,8 @@ select { font: inherit; color: inherit; padding: 4px 6px; background: var(--papy
 .issues .warn > * { background: #f2dfb2; color: #59390a; }
 .issues button:hover { border-color: currentColor; }
 .levels { display: grid; gap: 4px; }
-.levels div { display: grid; grid-template-columns: 124px 1fr 26px; align-items: center; gap: 8px; font-size: 13px; }
+.levels div { display: grid; grid-template-columns: 172px 1fr 26px; align-items: center; gap: 8px; font-size: 13px; line-height: 1.25; }
+.levels small { display: block; font-size: 12px; color: var(--ink-soft); }
 .levels i { height: 9px; background: var(--lapis); border-radius: 0 3px 3px 0; min-width: 0; }
 .levels strong { text-align: right; font-variant-numeric: tabular-nums; }
 .meter.tall { height: 9px; margin: 2px 0 10px; }

@@ -14,7 +14,7 @@ import { STAGES, floodHands, siteHands, siteProgress } from '../sim/systems/monu
 import { moraleFactors } from '../sim/systems/population';
 import { routeRefusal, warehouseStock } from '../sim/systems/trade';
 import { LEDGER_KEYS, type TradeRule } from '../sim/types';
-import { GOOD_TEXT, HOUSE_NAMES, ISSUE_TEXT, LABOR_TEXT, LEDGER_TEXT, MORALE_TEXT, PARTNER_TEXT, REFUSAL_TEXT, n, plural } from '../text/fr';
+import { GOOD_TEXT, HOUSE_NAMES, ISSUE_TEXT, LABOR_TEXT, LEDGER_TEXT, MORALE_TEXT, NEED_TEXT, PARTNER_TEXT, REFUSAL_TEXT, n, plural } from '../text/fr';
 import { Icon, type IconName } from './icons';
 import { Portrait } from './Portrait';
 import { useWorld } from './hooks';
@@ -111,7 +111,7 @@ function City({ onClose }: { onClose: () => void }) {
         <h3>Maisons</h3>
         <div class="levels">
           {levels.map((count, l) => l <= w.def.maxHouse && (
-            <div key={l}><span>{HOUSE_NAMES[l]}</span><i style={{ width: `${(count / most) * 100}%` }} /><strong>{count}</strong></div>
+            <div key={l}><span>{HOUSE_NAMES[l]}{HOUSE_LEVELS[l]!.adds.length > 0 && <small>demande aussi : {HOUSE_LEVELS[l]!.adds.map((a) => NEED_TEXT[a].toLowerCase()).join(', ')}</small>}</span><i style={{ width: `${(count / most) * 100}%` }} /><strong>{count}</strong></div>
           ))}
         </div>
       </div>
