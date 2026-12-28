@@ -178,6 +178,8 @@ export const ISSUE_TEXT: Record<string, (p: P) => string> = {
   shortage: (p) => (Number(p.months) < 1 ? `Les greniers sont presque vides et la moisson est dans ${p.wait} mois.` : `Il reste ${p.months} mois de nourriture, la moisson est dans ${p.wait} mois.`),
   debt: (p) => `Trésor en dette depuis ${plural(Number(p.days), 'jour', 'jours')}. Au bout d’un an, le palais vous remplace.`,
   noRoad: (p) => `${plural(Number(p.count), 'bâtiment n’est relié', 'bâtiments ne sont reliés')} à aucune route.`,
+  cutOff: (p) => `${plural(Number(p.count), 'bâtiment ne peut rien livrer : aucune route ne le relie', 'bâtiments ne peuvent rien livrer : aucune route ne les relie')} à un grenier ou à un entrepôt.`,
+  noTaker: (p) => `${plural(Number(p.count), 'bâtiment n’a', 'bâtiments n’ont')} nulle part où livrer : il manque un grenier ou un entrepôt.`,
   houseNoRoad: (p) => `${plural(Number(p.count), 'maison est', 'maisons sont')} à plus de 2 cases d’une route.`,
   noWater: (p) => `${plural(Number(p.count), 'maison n’a pas', 'maisons n’ont pas')} de puits à portée.`,
   idle: (p) => `${plural(Number(p.count), 'bâtiment est vide', 'bâtiments sont vides')}, faute de bras.`,
@@ -188,6 +190,13 @@ export const ISSUE_TEXT: Record<string, (p: P) => string> = {
   bayFull: (p) => `${plural(Number(p.count), 'entrepôt a', 'entrepôts ont')} une réserve pleine : exportez, ou bâtissez-en un autre.`,
   favor: () => 'Les dieux se détournent de la ville. La prochaine crue en souffrira.',
 };
+
+export const DELIVERY_TEXT = {
+  ok: '',
+  none: { food: 'La ville n’a pas de grenier où livrer.', goods: 'La ville n’a pas d’entrepôt où livrer.' },
+  cut: { food: 'Aucune route ne relie ce bâtiment à un grenier. La récolte sera perdue.', goods: 'Aucune route ne relie ce bâtiment à un entrepôt ou à un atelier.' },
+  full: { food: 'Tous les greniers reliés sont pleins ou fermés.', goods: 'Tous les entrepôts reliés sont pleins ou fermés.' },
+} as const;
 
 export const OVERLAY_TEXT = {
   none: { name: 'Vue normale', low: '', high: '' },

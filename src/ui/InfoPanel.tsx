@@ -9,7 +9,7 @@ import { MONTH_HARVEST, MONTH_SOWING } from '../data/time';
 import { refundOf } from '../sim/commands';
 import { dateOf } from '../sim/calendar';
 import { eachCell } from '../sim/grid';
-import { houseReport, serviceReport, type NeedStatus } from '../sim/queries';
+import { deliveryState, houseReport, serviceReport, type NeedStatus } from '../sim/queries';
 import { fertilityUnder, harvestOf, projectedGrowth } from '../sim/systems/flood';
 import { stored } from '../sim/systems/logistics';
 import { STAGES, siteHands, siteProgress } from '../sim/systems/monument';
@@ -17,7 +17,7 @@ import { palaceRefusal, type PalaceDeal } from '../sim/systems/palace';
 import { OUTPUT_LIMIT, monthlyOutput } from '../sim/systems/production';
 import { SERVICE_OF } from '../sim/systems/services';
 import type { Building, Walker } from '../sim/types';
-import { BUILDING_TEXT, GOOD_TEXT, HOUSE_NAMES, NEED_TEXT, REASON_TEXT, REFUSAL_TEXT, WALKER_TEXT, n, plural } from '../text/fr';
+import { BUILDING_TEXT, DELIVERY_TEXT, GOOD_TEXT, HOUSE_NAMES, NEED_TEXT, REASON_TEXT, REFUSAL_TEXT, WALKER_TEXT, n, plural } from '../text/fr';
 import { Icon } from './icons';
 import { useWorld } from './hooks';
 
@@ -134,6 +134,7 @@ function BuildingCard({ b }: { b: Building }) {
       {!noRoad && b.active && def.workers > 0 && b.workers === 0 && (
         <p class="verdict bad"><Icon.alert /><span>Personne n’y travaille. Il faut plus d’habitants, ou moins de postes ailleurs.</span></p>
       )}
+      {!noRoad && <DeliveryNote b={b} />}
       <dl>
         {def.workers > 0 && (
           <Row label="Travailleurs" tone={b.active && b.workers < def.workers ? 'warn' : undefined}>
@@ -162,6 +163,16 @@ function BuildingCard({ b }: { b: Building }) {
       </div>
     </Sheet>
   );
+}
+
+/** Prévient quand la production n'a nulle part où aller, avant qu'elle ne se perde. */
+function DeliveryNote({ b }: { b: Building }) {
+  const { w } = useWorld();
+  const state = deliveryState(w, b);
+  const waiting = b.stock ? stored(b) : 0;
+  if (state === 'ok' || (state === 'full' && waiting <= 0)) return null;
+  const food = !!b.farm || b.type === 'fishery';
+  return <p class="verdict bad" data-testid="delivery"><Icon.alert /><span>{DELIVERY_TEXT[state][food ? 'food' : 'goods']}</span></p>;
 }
 
 function FarmRows({ b }: { b: Building }) {
@@ -215,7 +226,7 @@ function MakerRows({ b }: { b: Building }) {
     <>
       <Row label="Production">{n(Math.round(monthlyOutput(b)))} {GOOD_TEXT[good].toLowerCase()} par mois sur {perMonth}</Row>
       {uses && <Row label={GOOD_TEXT[uses.good]} tone={b.stock![uses.good] < uses.perUnit ? 'warn' : undefined}>{b.stock![uses.good] < uses.perUnit ? 'en attente de livraison' : `${n(b.stock![uses.good])} en réserve`}</Row>}
-      {b.stock![good] > 0 && <Row label="À livrer" tone={b.stock![good] >= OUTPUT_LIMIT ? 'warn' : undefined}>{n(b.stock![good])}{b.stock![good] >= OUTPUT_LIMIT ? ', aucun entrepôt n’a de place' : ''}</Row>}
+      {b.stock![good] > 0 && <Row label="À livrer" tone={b.stock![good] >= OUTPUT_LIMIT ? 'warn' : undefined}>{n(b.stock![good])}{b.stock![good] >= OUTPUT_LIMIT ? ', atelier à l’arrêt' : ''}</Row>}
     </>
   );
 }

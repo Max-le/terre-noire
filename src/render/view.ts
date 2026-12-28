@@ -4,6 +4,7 @@ import { CELLS, SIZE, at, eachCell, inMap, xOf, yOf } from '../sim/grid';
 import { ROYAL_ROAD, type Building, type Walker } from '../sim/types';
 import { missingFor } from '../sim/systems/housing';
 import { OUTPUT_LIMIT } from '../sim/systems/production';
+import { deliveryState } from '../sim/queries';
 import { paceOf } from '../sim/systems/walkers';
 import type { World } from '../sim/world';
 import type { Atlas, Stamp } from './atlas';
@@ -602,6 +603,10 @@ export function signOf(w: World, b: Building): SignName | '' {
   if (!b.active) return 'paused';
   if (def.needsRoad && w.roadsBeside(b).length === 0) return 'road';
   if (def.workers > 0 && b.workers === 0) return 'worker';
+  if (b.farm || def.makes) {
+    const state = deliveryState(w, b);
+    if (state === 'cut' || state === 'none') return 'road';
+  }
   if (b.farm && b.stock!.grain > 0 && w.crew(b.id, 'porter') === 0) return 'full';
   if (b.type === 'potter' && b.stock!.clay < 2 && b.workers > 0) return 'clay';
   if (def.makes && b.stock![def.makes.good] >= OUTPUT_LIMIT) return 'full';

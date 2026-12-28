@@ -1,7 +1,7 @@
 /** Questions que l'interface pose à la simulation. Aucune de ces fonctions ne modifie l'état. */
 import { FAVOR, FIRE, WALKERS } from '../data/balance';
 import { BUILDINGS, type BuildingType } from '../data/buildings';
-import { FOODS, WAREHOUSE_BAY } from '../data/goods';
+import { FOODS, WAREHOUSE_BAY, type Good } from '../data/goods';
 import { BEAUTY_FOR_VILLA, DECAY_DAYS, HOUSE_LEVELS, HOUSE_USE_PER_MONTH, UPGRADE_DAYS, type Need } from '../data/housing';
 import { DAYS_PER_MONTH, MONTH_HARVEST } from '../data/time';
 import { TRADE_GOODS } from '../data/trade';
@@ -11,7 +11,8 @@ import { RoadSearch } from './path';
 import { harvestOf, projectedGrowth } from './systems/flood';
 import { foodReserve } from './systems/goals';
 import { beautyAt, missingFor, needMet, supportedLevel } from './systems/housing';
-import { isOpen, stored } from './systems/logistics';
+import { isOpen, roomFor, stored } from './systems/logistics';
+import { STAGES } from './systems/monument';
 import { monthlyOutput } from './systems/production';
 import { warehouseStock } from './systems/trade';
 import type { Building } from './types';
@@ -181,6 +182,25 @@ export function foodOutlook(w: World): FoodOutlook {
   };
 }
 
+/** Bâtiments qui acceptent chaque bien. */
+const TAKERS: Record<Good, readonly BuildingType[]> = {
+  grain: ['granary'], fish: ['granary'], clay: ['potter', 'warehouse'], pottery: ['warehouse'], papyrus: ['warehouse'], stone: ['pyramid', 'warehouse'],
+};
+
+/** Peut-on livrer ce que ce bâtiment a produit ? `none` : personne n'en veut, `cut` : aucune route n'y mène, `full` : plus de place. */
+export type Delivery = 'ok' | 'none' | 'cut' | 'full';
+
+export function deliveryState(w: World, b: Building): Delivery {
+  const good: Good | undefined = b.farm ? 'grain' : BUILDINGS[b.type].makes?.good;
+  if (!good) return 'ok';
+  const takers = w.s.buildings.filter((c) => TAKERS[good].includes(c.type) && !(c.site && c.site.stage >= STAGES));
+  if (!takers.length) return 'none';
+  search.run(w.s.map.road, w.roadsBeside(b));
+  const linked = takers.filter((c) => search.nearest(w.roadsBeside(c)) >= 0);
+  if (!linked.length) return 'cut';
+  return linked.some((c) => roomFor(w, c, good) > 0) ? 'ok' : 'full';
+}
+
 export interface FoodMonth {
   /** Mois de l'année, de 1 à 12. */
   month: number;
@@ -239,6 +259,9 @@ export function cityIssues(w: World): Issue[] {
   }
   if (s.money < 0) issues.push({ kind: 'bad', key: 'debt', params: { days: s.debtDays }, tile: -1 });
   add('warn', 'noRoad', s.buildings.filter((b) => BUILDINGS[b.type].needsRoad && !w.roadsBeside(b).length));
+  const makers = s.buildings.filter((b) => (b.farm || BUILDINGS[b.type].makes) && w.roadsBeside(b).length > 0);
+  add('bad', 'cutOff', makers.filter((b) => deliveryState(w, b) === 'cut'));
+  add('warn', 'noTaker', makers.filter((b) => deliveryState(w, b) === 'none'));
   add('warn', 'houseNoRoad', homes.filter((b) => !w.roadsNear(b).length));
   add('warn', 'noWater', homes.filter((b) => !w.hasWater(b)));
   add('warn', 'idle', works.filter((b) => b.active && b.workers === 0 && w.roadsBeside(b).length > 0));

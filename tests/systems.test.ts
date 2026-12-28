@@ -4,7 +4,7 @@ import { PYRAMID_STAGES } from '../src/data/monument';
 import { PARTNERS, PRICES } from '../src/data/trade';
 import { apply } from '../src/sim/commands';
 import { at } from '../src/sim/grid';
-import { cityIssues, foodForecast, houseReport } from '../src/sim/queries';
+import { cityIssues, deliveryState, foodForecast, houseReport } from '../src/sim/queries';
 import { fingerprint, parseSave, toSaveFile } from '../src/sim/save';
 import { favorGoal } from '../src/sim/systems/favor';
 import { monthlyTaxes } from '../src/sim/systems/finance';
@@ -204,6 +204,22 @@ describe('conseils', () => {
     const keys = cityIssues(w).map((i) => i.key);
     expect(keys).toContain('noRoad');
     expect(foodForecast(w)).toHaveLength(12);
+  });
+
+  it('distingue une route coupée, une réserve absente et une réserve pleine', () => {
+    const w = town();
+    const farm = w.at(at(23, 35))!;
+    const granary = w.at(at(28, 34))!;
+    days(w, 30);
+    expect(deliveryState(w, farm)).toBe('ok');
+    granary.stock!.grain = 2400;
+    expect(deliveryState(w, farm)).toBe('full');
+    granary.stock!.grain = 0;
+    apply(w, { type: 'demolish', tiles: [at(27, 38)] });
+    expect(deliveryState(w, farm)).toBe('cut');
+    expect(cityIssues(w).map((i) => i.key)).toContain('cutOff');
+    apply(w, { type: 'demolish', tiles: [at(28, 34)] });
+    expect(deliveryState(w, farm)).toBe('none');
   });
 
   it('nomme la cause d’un manque de poterie', () => {
