@@ -2,6 +2,7 @@ import { Container, Sprite } from 'pixi.js';
 import { BUILDINGS } from '../data/buildings';
 import { WAREHOUSE_BAY } from '../data/goods';
 import { PYRAMID_STAGES } from '../data/monument';
+import { TICKS_PER_DAY } from '../data/time';
 import { TRADE_GOODS } from '../data/trade';
 import { deliveryState } from '../sim/queries';
 import { missingFor } from '../sim/systems/housing';
@@ -99,8 +100,11 @@ export class BuildingLayer {
 
   // --- État vers dessins -------------------------------------------------------------------------
 
-  /** `fresh` : la ville vient d'être ouverte, on n'anime pas ce qui existait déjà. */
-  sync(w: World, selected: number, overlay: OverlayId, fresh: boolean): void {
+  /**
+   * `fresh` : la ville vient d'être ouverte, on n'anime pas ce qui existait déjà. `force` : revoir toutes
+   * les pastilles. Sinon chacune est revue une fois par jour de jeu, car leur diagnostic explore les routes.
+   */
+  sync(w: World, selected: number, overlay: OverlayId, fresh: boolean, force: boolean): void {
     for (const [id, v] of this.views) {
       if (w.get(id)) continue;
       this.motions = this.motions.filter((m) => m.view !== v);
@@ -145,7 +149,7 @@ export class BuildingLayer {
         e.alpha = alpha;
       }
       for (const f of v.flags) f.sprite.visible = overlay === 'none';
-      this.syncSign(w, b, v);
+      if (force || (w.s.tick + b.id) % TICKS_PER_DAY === 0) this.syncSign(w, b, v);
     }
   }
 

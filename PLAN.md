@@ -13,18 +13,18 @@ Chaque jalon se termine de la même façon : tests, partie jouée dans le naviga
 - [x] **J4. Sauvegardes.** IndexedDB, version de format, export, import, refus des fichiers invalides.
 - [x] **J5. Preuves.** Test Playwright de la mission 1 par l'interface, test d'identité des
       sauvegardes, scène de mesure à 1 000 marcheurs. Reste la mesure sur le Mac, par Max.
-- [ ] **J6. Esthétique.** Un vrai chantier, demandé par Max. À faire une fois la boucle et le contenu
-      solides, avec au moins deux heures réservées avant 20 h.
-  - [ ] Décor : falaises naturelles, herbes, eau limoneuse pendant la crue, plaine qui verdit puis
-        jaunit, ombres de nuages, barques et oiseaux.
-  - [ ] Vie : paysans aux champs, ouvriers sur le chantier, passants dans les rues.
-  - [ ] Bâtiments : variantes de maisons, stocks visibles, drapeaux et fumées, rues pavées dans les
-        beaux quartiers, pyramide qui monte entre deux étages.
-  - [ ] Animations : construction, montée d'une maison, caméra adoucie.
-  - [ ] Interface : nilomètre, écran titre avec une vraie ville en fond, lettrage dessiné, portraits
+- [x] **J6. Esthétique.** Un vrai chantier, demandé par Max.
+  - [x] Décor : falaises naturelles, herbes, eau limoneuse pendant la crue, plaine qui verdit puis
+        jaunit, ombres de nuages, reflets, barques, ibis et hippopotames.
+  - [x] Vie : paysans aux champs, ouvriers sur le chantier, passants dans les rues.
+  - [x] Bâtiments : trois variantes par niveau de maison, stocks visibles, étendards et fumées, rues
+        pavées dans les beaux quartiers, pyramide qui monte entre deux étages.
+  - [x] Animations : construction, embellissement des maisons, caméra adoucie, gerbes de fête.
+  - [x] Interface : papyrus, nilomètre, accueil avec une vraie cité en fond, lettrage dessiné, portraits
         des conseillers, ordres de mission et victoires illustrés, transitions.
-  - [ ] Son : effets, ambiance et musique, tous synthétisés.
-- [ ] **J7. Finition.** Équilibrage, accessibilité, README honnête, dernière partie complète.
+  - [x] Son : effets, ambiance et musique, tous synthétisés.
+- [x] **J7. Finition.** Équilibrage, rencontres, réglages, essais dans WebKit et Firefox, README.
+- [ ] **Après.** Mesure de performance sur le Mac de Max, à reporter dans le README.
 
 Si le temps manque, l'ordre de priorité est celui de la demande : boucle stable et amusante,
 interface claire, contenu, finition visuelle.

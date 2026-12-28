@@ -3,7 +3,7 @@ import type { Game } from '../app/game';
 import { MISSIONS, type ScenarioId } from '../data/scenarios';
 import type { GameState } from '../sim/types';
 import { dateOf } from '../sim/calendar';
-import { OUTCOME_TEXT, SCENARIO_TEXT, n, plural } from '../text/fr';
+import { OUTCOME_TEXT, SCENARIO_TEXT, SHORTCUTS, n, plural } from '../text/fr';
 import { Advisors, type AdviceId } from './Advisors';
 import { BuildMenu } from './BuildMenu';
 import { Dialog } from './Dialog';
@@ -123,6 +123,10 @@ function GameMenu(props: { onClose: () => void; onSaves: () => void; onBrief: ()
         <button type="button" data-testid="menu-saves" onClick={props.onSaves}>Enregistrer, charger, exporter</button>
         <button type="button" onClick={props.onBrief}>Revoir la mission</button>
         <Settings />
+        <details class="keys">
+          <summary>Raccourcis clavier</summary>
+          <dl>{SHORTCUTS.map(([keys, what]) => <div key={keys}><dt><kbd>{keys}</kbd></dt><dd>{what}</dd></div>)}</dl>
+        </details>
         {canFullscreen() && <button type="button" onClick={toggleFullscreen}>{document.fullscreenElement ? 'Quitter le plein écran' : 'Plein écran'}</button>}
         {sure ? (
           <div class="confirm">

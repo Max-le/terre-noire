@@ -43,6 +43,19 @@ export const BUILDING_TEXT: Record<BuildingType, { name: string; role: string; h
   ruin: { name: 'Ruines', role: 'Les restes d’un bâtiment brûlé.' },
 };
 
+/** Raccourcis, pour le menu. Les lettres de déplacement suivent la position des touches. */
+export const SHORTCUTS: readonly (readonly [keys: string, what: string])[] = [
+  ['Espace', 'pause'],
+  ['1  2  3', 'vitesse'],
+  ['R', 'route'],
+  ['X', 'démolir'],
+  ['C', 'conseillers'],
+  ['Échap', 'ranger l’outil, fermer'],
+  ['Z Q S D, flèches', 'déplacer la carte'],
+  ['+  −', 'zoom'],
+  ['Ctrl ou Cmd + S', 'enregistrer'],
+];
+
 export const MENU_TEXT: Record<MenuGroup, string> = {
   housing: 'Habitat',
   food: 'Nourriture',

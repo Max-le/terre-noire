@@ -376,6 +376,10 @@ select { font: inherit; color: inherit; padding: 4px 6px; background: var(--papy
 .stack { display: grid; gap: 8px; margin-top: 16px; }
 .confirm { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
 .confirm p { grid-column: 1 / -1; }
+.keys summary { cursor: pointer; padding: 4px 0; color: var(--lapis); }
+.keys dl { display: grid; gap: 4px; padding: 6px 0 2px; font-size: 13px; }
+.keys dl > div { display: grid; grid-template-columns: 128px 1fr; }
+kbd { font: inherit; font-weight: 700; white-space: pre; }
 button.link { padding: 4px 6px; border: 0; background: none; color: var(--lapis); text-decoration: underline; text-underline-offset: 3px; display: inline-flex; align-items: center; gap: 4px; }
 button.link:hover { color: var(--lapis-dark); background: none; }
 button.link svg { width: 13px; height: 13px; }

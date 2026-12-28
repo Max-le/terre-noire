@@ -59,7 +59,7 @@ Près du fleuve, une ferme craint les fortes crues. Loin du fleuve, elle craint 
 | Conseillers | `C`, ou un clic sur un chiffre de la barre du haut |
 | Enregistrer, charger | `Ctrl` ou `Cmd` + `S` |
 
-Sur un pavé tactile, le menu permet de choisir si le défilement à deux doigts zoome ou déplace la carte.
+Sur un pavé tactile, les réglages du menu permettent de choisir si le défilement à deux doigts zoome ou déplace la carte.
 
 ### Quand quelque chose ne va pas
 
@@ -125,6 +125,7 @@ de dessin par la carte graphique n'est pas compris dans ce chiffre.
 |---|---|
 | `npm test` | la simulation, le déterminisme, les sauvegardes, et que chaque mission peut être gagnée |
 | `npm run test:e2e` | le jeu construit, dans Chrome, par les boutons et la souris |
+| `npm run test:e2e:long` | les missions 2 et 3 gagnées par l'interface, une dizaine de minutes en tout |
 | `npm run build` | les types stricts et la version de production |
 
 Les tests Playwright utilisent le Chrome installé. Pour le Chromium de Playwright :
@@ -140,8 +141,8 @@ La suite Playwright comprend une partie complète de la mission 1, de l'accueil 
 - **Équilibrage** : la mission 1 a été jouée et gagnée plusieurs fois dans le navigateur. Les missions 2
   et 3 ont été gagnées par un joueur automatique qui suit un plan. Leur difficulté pour une personne
   reste à éprouver.
-- **Navigateurs** : tout a été testé dans Chrome 158. Sous WebKit (le moteur de Safari), seuls le
-  démarrage et l'affichage ont été vérifiés. Firefox n'a pas pu l'être, faute de WebGL sur le serveur.
+- **Navigateurs** : la suite de tests tourne dans Chrome 158. WebKit (le moteur de Safari) et Firefox ont
+  été essayés à la main : construire, jouer, enregistrer, recharger. Safari lui-même n'a pas été essayé.
 - **Écrans** : prévu pour un ordinateur, à partir de 1280 × 720. Pas de version pour téléphone, et pas de
   commandes tactiles.
 - **Clavier** : les menus se parcourent au clavier, mais placer un bâtiment demande une souris.

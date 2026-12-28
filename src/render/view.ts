@@ -221,8 +221,9 @@ export class WorldView {
       this.syncPaving(w);
     }
     if (moved || w.s.tick !== this.tick) {
+      const force = moved || this.tick < 0;
       this.tick = w.s.tick;
-      this.buildings.sync(w, this.selected, this.overlay, this.fresh);
+      this.buildings.sync(w, this.selected, this.overlay, this.fresh, force);
       this.fresh = false;
     }
     const date = dateOf(w.s.tick);
