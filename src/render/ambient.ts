@@ -317,10 +317,17 @@ export class Ambient {
 
 const FIELD: readonly (readonly [number, number])[] = [[0.7, 1.55], [2.2, 1.9], [1.0, 2.45], [2.45, 0.6], [1.9, 2.6], [1.75, 0.45]];
 
+/** Danseuses et harpistes devant le temple, tant que dure la joie d'une fête. */
+const REVELERS: readonly Hand[] = [
+  { u: 0.15, v: 3.3, job: 'harp' }, { u: 0.75, v: 3.45, job: 'dance' }, { u: 1.3, v: 3.6, job: 'whirl', flip: true }, { u: 1.85, v: 3.5, job: 'dance', flip: true }, { u: 2.4, v: 3.6, job: 'whirl' },
+  { u: 2.95, v: 3.3, job: 'harp', flip: true },
+];
+
 /** Qui travaille où, d'après l'effectif réel du bâtiment. */
 function crewOf(w: World, b: Building): Hand[] {
   if (!b.active || b.burning || (b.workers <= 0 && !b.site)) return [];
   const { month } = dateOf(w.s.tick);
+  const feast = w.s.tick < w.s.feastUntil;
   switch (b.type) {
     case 'farm': {
       if (month < MONTH_SOWING || month > MONTH_HARVEST) return [];
@@ -331,12 +338,16 @@ function crewOf(w: World, b: Building): Hand[] {
       return ([[0.9, 1.25], [1.72, 0.75], [0.5, 1.5]] as const).slice(0, Math.ceil(b.workers / 4)).map(([u, v], i) => ({ u, v, job: 'hammer' as const, flip: i !== 1 }));
     case 'claypit':
       return ([[1.45, 1.5], [0.7, 0.72]] as const).slice(0, Math.ceil(b.workers / 4)).map(([u, v], i) => ({ u, v, job: 'hoe' as const, flip: i === 0 }));
-    case 'market':
-      return [{ u: 0.45, v: 1.95, job: 'idle' }, { u: 1.5, v: 1.92, job: 'idle', flip: true }];
+    case 'market': {
+      const sellers: Hand[] = [{ u: 0.45, v: 1.95, job: 'idle' }, { u: 1.5, v: 1.92, job: 'idle', flip: true }];
+      return feast ? [...sellers, { u: 2.5, v: 1.2, job: 'whirl' }, { u: 2.55, v: 0.5, job: 'harp', flip: true }] : sellers;
+    }
     case 'potter':
       return [{ u: 1.35, v: 1.35, job: 'idle', flip: true }];
-    case 'temple':
-      return [{ u: 1.3, v: 2.85, job: 'idle' }, { u: 1.75, v: 2.9, job: 'idle', flip: true }];
+    case 'temple': {
+      const priests: Hand[] = [{ u: 1.3, v: 2.85, job: 'idle' }, { u: 1.75, v: 2.9, job: 'idle', flip: true }];
+      return feast ? [...priests, ...REVELERS] : priests;
+    }
     case 'pyramid': {
       const { stage } = b.site!;
       if (stage >= STAGES) return [];

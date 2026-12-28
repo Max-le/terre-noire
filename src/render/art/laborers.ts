@@ -1,7 +1,7 @@
 import { RES, makeCanvas, shade, type Art } from './iso';
 
 export const LABOR_FRAMES = 4;
-export const JOBS = ['hoe', 'sickle', 'hammer', 'pull', 'idle'] as const;
+export const JOBS = ['hoe', 'sickle', 'hammer', 'pull', 'idle', 'dance', 'whirl', 'harp'] as const;
 export type Job = (typeof JOBS)[number];
 
 type Ctx = CanvasRenderingContext2D;
@@ -16,11 +16,103 @@ const line = (c: Ctx, x0: number, y0: number, x1: number, y1: number, w: number,
   c.stroke();
 };
 
-/** Ouvrier au travail, tourné vers la droite. Les pieds sont en (0, 0). */
+const blob = (c: Ctx, x: number, y: number, rx: number, ry: number, color: string): void => {
+  c.fillStyle = color;
+  c.beginPath();
+  c.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+  c.fill();
+};
+
+/** Danseuse : la robe et les bras balancent d'un côté puis de l'autre. */
+function dancer(c: Ctx, frame: number, dress: string, sash: string): void {
+  const sway = [-1, 0, 1, 0][frame]!;
+  const skin = '#b5764a';
+  blob(c, 0.6, 0.2, 5.6, 2, 'rgba(38,24,30,.28)');
+  line(c, -1, -5, -1.6 + sway, -0.2, 1.7, shade(skin, -0.2));
+  line(c, 1, -5, 1.8 + sway * 0.4, -0.2, 1.7, skin);
+  c.fillStyle = dress;
+  c.beginPath();
+  c.moveTo(-2.2 + sway * 0.6, -17);
+  c.lineTo(2.2 + sway * 0.6, -17);
+  c.quadraticCurveTo(2 - sway * 1.2, -11, 4.4 + sway * 1.6, -3);
+  c.lineTo(-4 + sway * 1.6, -3);
+  c.quadraticCurveTo(-2 - sway * 1.2, -11, -2.2 + sway * 0.6, -17);
+  c.fill();
+  c.fillStyle = 'rgba(38,24,40,.14)';
+  c.beginPath();
+  c.moveTo(0.8 + sway * 0.6, -17);
+  c.lineTo(2.2 + sway * 0.6, -17);
+  c.quadraticCurveTo(2 - sway * 1.2, -11, 4.4 + sway * 1.6, -3);
+  c.lineTo(1 + sway * 1.6, -3);
+  c.fill();
+  line(c, -2.4 - sway * 0.5, -10.4, 2.4 - sway * 0.5, -10, 1.5, sash);
+  line(c, 2 - sway * 0.5, -10, 4.4 + sway * 2.4, -5, 1, sash);
+  const x = sway * 0.9;
+  line(c, x - 1.8, -16.4, x - 4.6 - sway, -20.5, 1.4, shade(skin, -0.12));
+  line(c, x - 4.6 - sway, -20.5, x - 2.4 + sway * 1.4, -25.5, 1.3, shade(skin, -0.12));
+  line(c, x + 1.8, -16.4, x + 4.8 - sway, -20, 1.4, skin);
+  line(c, x + 4.8 - sway, -20, x + 3.4 + sway * 1.8, -25.2, 1.3, skin);
+  c.fillStyle = '#231a18';
+  c.beginPath();
+  c.moveTo(x - 3, -21.4);
+  c.quadraticCurveTo(x - 4 - sway * 1.4, -17, x - 3 - sway * 1.8, -14.4);
+  c.lineTo(x - 0.4, -15.4);
+  c.closePath();
+  c.fill();
+  blob(c, x + 0.2, -20.4, 2.6, 2.9, skin);
+  c.fillStyle = '#231a18';
+  c.beginPath();
+  c.ellipse(x - 0.4, -21.2, 3, 2.7, -0.2, Math.PI * 0.86, Math.PI * 2.02);
+  c.fill();
+  line(c, x - 2.7, -22, x + 2.4, -22.4, 0.9, '#e6b74c');
+}
+
+/** Harpiste à genoux derrière sa grande harpe arquée. */
+function harpist(c: Ctx, frame: number): void {
+  const skin = '#8f5532';
+  blob(c, 1.4, 0.2, 8.6, 2.4, 'rgba(38,24,30,.28)');
+  blob(c, -2.6, -2.2, 4.8, 2.5, '#f3ead6');
+  c.fillStyle = skin;
+  c.beginPath();
+  c.moveTo(-5.4, -3);
+  c.lineTo(-0.6, -3);
+  c.lineTo(0, -11.6);
+  c.lineTo(-5, -11.6);
+  c.closePath();
+  c.fill();
+  blob(c, -2, -14.6, 2.7, 2.9, skin);
+  blob(c, -2.6, -15.5, 2.2, 1.3, 'rgba(255,235,205,.3)');
+  c.strokeStyle = '#8a5a2e';
+  c.lineWidth = 2;
+  c.beginPath();
+  c.moveTo(1.6, -1);
+  c.quadraticCurveTo(11.6, -3, 9.4, -19.6);
+  c.stroke();
+  blob(c, 2.8, -2, 3.4, 2.3, '#b0432c');
+  c.strokeStyle = 'rgba(247,236,205,.9)';
+  c.lineWidth = 0.5;
+  for (let i = 0; i < 5; i++) {
+    c.beginPath();
+    c.moveTo(1.8 + i * 0.8, -3.4);
+    c.lineTo(9.4 - (i * i) * 0.02, -17.6 + i * 3);
+    c.stroke();
+  }
+  const pluck = [0, 1.6, 0.6, 2.2][frame]!;
+  line(c, -1, -10.6, 4.6, -7.4 - pluck, 1.6, skin);
+  line(c, -1.6, -10.4, 5.4, -11.8 + pluck, 1.5, shade(skin, -0.14));
+}
+
+/** Ouvrier au travail ou artiste en fête, tourné vers la droite. Les pieds sont en (0, 0). */
 export function laborerArt(job: Job, frame: number): Art {
   const [canvas, ctx] = makeCanvas(40 * RES, 36 * RES);
   ctx.scale(RES, RES);
   ctx.translate(18, 30);
+  if (job === 'dance' || job === 'whirl' || job === 'harp') {
+    if (job === 'harp') harpist(ctx, frame);
+    else if (job === 'dance') dancer(ctx, frame, '#f7efdf', '#2f8a86');
+    else dancer(ctx, frame, '#c9503a', '#e6b74c');
+    return { canvas, ax: 18, ay: 30 };
+  }
   const skin = job === 'hammer' ? '#a9683f' : job === 'idle' ? '#bb7a4c' : '#8f5532';
   const cloth = job === 'idle' ? '#dccba6' : '#f3ead6';
   const swing = [0, 0.55, 1, 0.4][frame]!;
