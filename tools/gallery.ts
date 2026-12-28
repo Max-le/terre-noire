@@ -46,6 +46,8 @@ for (const v of [0, 1, 2]) for (const b of [false, true]) show(`nature barque ${
 for (const f of [0, 1, 2, 3]) show(`nature ibis ${f}`, N.birdArt(f));
 show('nature hippo', N.hippoArt());
 show('faune crocodile', F.crocArt());
+show('faune veau', F.calfArt());
+show('faune nuée', F.swarmArt());
 for (const c of [0, 1, 2]) for (const f of [0, 2]) show(`faune chat ${c}`, F.catArt(c, f));
 for (let f = 0; f < F.GAZELLE_FRAMES; f++) show(`faune gazelle ${f}`, F.gazelleArt(f));
 for (let f = 0; f < F.WADER_FRAMES; f++) show(`faune ibis ${f}`, F.waderArt(f));

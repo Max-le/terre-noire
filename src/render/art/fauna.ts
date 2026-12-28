@@ -151,3 +151,68 @@ export const crocArt = (): Art =>
     c.quadraticCurveTo(0, 4.4, 23, 1.2);
     c.stroke();
   });
+
+// --- Images des rencontres -----------------------------------------------------------------------
+
+/** Veau tacheté, une lune blanche au front. */
+export const calfArt = (): Art =>
+  sheet(48, 40, 22, 36, (c) => {
+    const coat = '#8a5436';
+    const dark = shade(coat, -0.3);
+    const patch = '#f4ead6';
+    oval(c, 0.6, 0.2, 13, 3, SHADOW);
+    for (const [x, color] of [[-7.4, dark], [5.6, dark], [-9, coat], [7.2, coat]] as const) {
+      curve(c, x, -10, x + 0.6, -5, x, -0.6, 2.5, color);
+      curve(c, x, -0.9, x + 0.4, -0.7, x + 0.7, -0.5, 2.6, '#2b1d1a');
+    }
+    oval(c, -0.6, -14.2, 11, 5.8, coat);
+    oval(c, -4.6, -15.4, 4.4, 3.4, patch, 0.2);
+    oval(c, 4.6, -12.4, 3, 2.3, patch, -0.3);
+    curve(c, -11, -16.4, -14.8, -12, -13, -6.6, 1.3, dark);
+    oval(c, -12.9, -5.9, 1.2, 1.9, '#2b1d1a');
+    curve(c, 7.6, -16.4, 11, -20, 12.6, -22.4, 6.4, coat);
+    oval(c, 14.6, -24.2, 5.2, 4, coat, 0.42);
+    oval(c, 18.2, -22.4, 2.7, 2.2, shade(patch, -0.1), 0.42);
+    oval(c, 9.4, -27, 3.4, 1.5, dark, -0.5);
+    oval(c, 14.6, -29, 1.3, 2.8, dark, -0.2);
+    curve(c, 11.6, -28, 11.2, -30, 12.4, -31, 1.4, '#e6d6b0');
+    // La lune : un croissant clair, creusé par la couleur du front.
+    oval(c, 14, -25.8, 1.9, 1.9, '#fffaf0');
+    oval(c, 14.9, -26.3, 1.5, 1.6, coat);
+    oval(c, 16.4, -24.8, 0.8, 0.9, '#1d1418');
+    // Guirlande de fête au cou.
+    curve(c, 6.4, -19.6, 9.4, -13.4, 13.6, -19.4, 1.8, '#b0432c');
+    for (const [x, y] of [[7.4, -17.2], [9.6, -15.8], [12, -17]] as const) oval(c, x, y, 1, 1, '#e8bd4c');
+  });
+
+/** Nuée de sauterelles au-dessus des épis. */
+export const swarmArt = (): Art =>
+  sheet(96, 78, 48, 72, (c) => {
+    for (let i = 0; i < 26; i++) {
+      const x = -42 + i * 3.4;
+      const h = 17 + ((i * 7) % 5) * 1.6;
+      curve(c, x, 0, x + 0.6, -h * 0.5, x + 1.6, -h, 1, '#a88a34');
+      for (let k = 0; k < 4; k++) oval(c, x + 1.6 + (k % 2 ? 0.9 : -0.7), -h - k * 1.9, 1, 1.7, k % 2 ? '#e2bb4e' : '#cfa23c', 0.3);
+    }
+    let seed = 41;
+    const next = (): number => {
+      seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff;
+      return seed / 0x7fffffff;
+    };
+    for (let i = 0; i < 74; i++) {
+      // Plus dense au cœur du nuage, qui penche vers la droite.
+      const a = next() * Math.PI * 2;
+      const r = Math.sqrt(next());
+      const x = Math.cos(a) * r * 40;
+      const y = -46 + Math.sin(a) * r * 17 - x * 0.12;
+      const size = 0.8 + next() * 0.9;
+      const lean = -0.5 + next() * 0.5;
+      c.save();
+      c.translate(x, y);
+      c.rotate(lean);
+      oval(c, 0, 0, 2.7 * size, 0.8 * size, next() < 0.5 ? '#5d4a22' : '#74602c');
+      oval(c, 0.4 * size, -1.3 * size, 2 * size, 0.6 * size, 'rgba(236,222,170,.75)', -0.5);
+      oval(c, 2.5 * size, -0.1, 0.8 * size, 0.8 * size, '#3a2c18');
+      c.restore();
+    }
+  });

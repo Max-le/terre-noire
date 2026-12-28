@@ -5,7 +5,7 @@ import { EVENT_TEXT, REFUSAL_TEXT, plural } from '../text/fr';
 import { useWorld } from './hooks';
 
 const PICTURE: Record<EventId, string> = {
-  nomads: 'merchant-f1', locusts: 'farm-4', levy: 'granary', master: 'potter', bull: 'temple', barge: 'boat-0-f', fever: 'clinic',
+  nomads: 'merchant-f1', locusts: 'swarm', levy: 'granary', master: 'potter', bull: 'calf', barge: 'boat-0-f', fever: 'clinic',
 };
 
 /** Rencontre en attente. Le jeu continue : à défaut de réponse, la seconde option s'applique. */
