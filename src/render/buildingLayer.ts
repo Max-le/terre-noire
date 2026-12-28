@@ -280,7 +280,7 @@ export class BuildingLayer {
       const a = (k / n) * Math.PI * 2;
       const u = x + size / 2 + Math.cos(a) * size * 0.52;
       const v = y + size / 2 + Math.sin(a) * size * 0.52;
-      this.puff(u, v, 3, 0xe8d3a6, 0.5 + Math.random() * 0.35, (Math.cos(a) - Math.sin(a)) * 16, (Math.cos(a) + Math.sin(a)) * 7 - 7, 0.9, 0.75);
+      this.puff(u, v, 3, 0xfdf0d2, 0.55 + Math.random() * 0.4, (Math.cos(a) - Math.sin(a)) * 18, (Math.cos(a) + Math.sin(a)) * 8 - 8, 1.25, 0.95);
     }
   }
 

@@ -4,6 +4,8 @@ const PORT = 4173;
 
 export default defineConfig({
   testDir: 'e2e',
+  // Les missions 2 et 3 durent une dizaine de minutes chacune : on les lance à part.
+  testIgnore: process.env.LONG ? undefined : '**/long/**',
   outputDir: 'test-results',
   // La mission 1 se joue en vraie vitesse 3 : compter plusieurs minutes sans carte graphique.
   timeout: 240_000,

@@ -13,20 +13,30 @@ import { foodReserve } from '../src/sim/systems/goals';
 import type { GameState } from '../src/sim/types';
 import { World, newGame } from '../src/sim/world';
 
-interface Step {
+export interface Step {
   name: string;
   when: () => boolean;
   act: () => void;
 }
 
-export class AutoPlayer {
+/** Ce dont un plan a besoin : lire quelques chiffres et donner des ordres. Le test par l'interface
+ *  fournit la même chose en lisant l'écran et en cliquant (voir e2e/screenPlayer.ts). */
+export interface Planner {
+  readonly s: { readonly money: number; readonly stats: { readonly population: number; readonly lastHarvest: number; readonly workers: number; readonly jobs: number } };
+  readonly idle: number;
+  put(building: BuildingType, ...cells: [number, number][]): void;
+  road(x0: number, y0: number, x1: number, y1: number): void;
+  do(c: Command): void;
+}
+
+export class AutoPlayer implements Planner {
   readonly w: World;
   readonly s: GameState;
   /** Ordres refusés : un plan juste n'en a aucun. */
   readonly refusals: string[] = [];
   private readonly wanted: { building: BuildingType; x: number; y: number }[] = [];
 
-  constructor(scenario: ScenarioId) {
+  constructor(scenario: ScenarioId, private readonly repairs = true) {
     this.w = new World(newGame(scenario));
     this.s = this.w.s;
   }
@@ -72,7 +82,7 @@ export class AutoPlayer {
           steps.shift()!.act();
         }
       }
-      this.repair();
+      if (this.repairs) this.repair();
       // Répond toujours oui quand la ville peut se le permettre.
       if (this.s.encounter && !apply(this.w, { type: 'answer', answer: 0 }).ok) apply(this.w, { type: 'answer', answer: 1 });
       report?.(this.line());
@@ -91,7 +101,7 @@ export class AutoPlayer {
 }
 
 /** Route royale en x = 31 (y de 22 à 45), plaine à l'ouest. */
-export const planFurrow = (p: AutoPlayer): Step[] => {
+export const planFurrow = (p: Planner): Step[] => {
   const { s } = p;
   return [
     { name: 'première rue', when: () => true, act: () => {
@@ -114,7 +124,7 @@ export const planFurrow = (p: AutoPlayer): Step[] => {
 };
 
 /** Route royale en y = 25 (x de 18 à 41), fleuve au sud. */
-export const planReeds = (p: AutoPlayer): Step[] => {
+export const planReeds = (p: Planner): Step[] => {
   const { s } = p;
   return [
     { name: 'premier quartier', when: () => true, act: () => {
@@ -146,7 +156,7 @@ export const planReeds = (p: AutoPlayer): Step[] => {
 };
 
 /** Route royale en x = 31 (y de 18 à 44), falaise à l'est. */
-export const planEternity = (p: AutoPlayer): Step[] => {
+export const planEternity = (p: Planner): Step[] => {
   const { s } = p;
   return [
     { name: 'premier quartier', when: () => true, act: () => {

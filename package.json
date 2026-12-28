@@ -15,7 +15,8 @@
     "bench": "vite build && vite preview --port 4174 --open '/?bench'",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:e2e:long": "LONG=1 playwright test e2e/long"
   },
   "dependencies": {
     "pixi.js": "^8.24.0",
