@@ -51,7 +51,7 @@ interface Bird {
   phase: number;
 }
 
-const LOOKS = ['strollerA', 'strollerB', 'strollerC', 'strollerD'] as const;
+const LOOKS = ['strollerA', 'strollerB', 'strollerC', 'strollerD', 'strollerE', 'strollerF', 'strollerG', 'strollerH'] as const;
 const MAX_PASSERSBY = 70;
 
 /**

@@ -124,7 +124,7 @@ export const previewKey = (type: BuildingType): string =>
 export const menuKey = (type: BuildingType): string =>
   type === 'house' ? 'house-3-0' : type === 'farm' ? 'farm-4' : type === 'pyramid' ? 'pyramid-6' : previewKey(type);
 
-const STROLLERS: PersonLook[] = ['strollerA', 'strollerB', 'strollerC', 'strollerD'];
+const STROLLERS: PersonLook[] = ['strollerA', 'strollerB', 'strollerC', 'strollerD', 'strollerE', 'strollerF', 'strollerG', 'strollerH'];
 
 /** Images de marche de chaque apparence, prêtes à l'emploi : [face, dos]. */
 export class PeopleSheet {
@@ -143,7 +143,7 @@ export class PeopleSheet {
 }
 
 function lookOf(a: Walker): PersonLook {
-  if (a.kind === 'stroller') return STROLLERS[a.id % 4]!;
+  if (a.kind === 'stroller') return STROLLERS[a.id % STROLLERS.length]!;
   if ((a.kind === 'porter' || a.kind === 'buyer') && a.amount > 0 && a.good) return LOADED[a.good];
   return a.kind;
 }

@@ -23,6 +23,10 @@ interface Look {
   front?: (c: Ctx, back: boolean, swing: number) => void;
   /** Bras levés pour tenir une charge. */
   armsUp?: boolean;
+  /** Longue perruque jusqu'aux épaules. */
+  tresses?: boolean;
+  /** Taille : 1 pour un adulte. */
+  size?: number;
 }
 
 const SKINS = ['#a9683f', '#8f5532', '#bb7a4c'];
@@ -90,6 +94,16 @@ function person(c: Ctx, look: Look, back: boolean, phase: number): void {
 
   // Tête : perruque noire, ou crâne rasé.
   const hy = shoulder - 3.8;
+  if (look.tresses && look.hair) {
+    c.fillStyle = look.hair;
+    c.beginPath();
+    c.moveTo(-3.7, hy - 0.6);
+    c.quadraticCurveTo(-4.4, hy + 3.4, -3.8, hy + 6.4);
+    c.lineTo(back ? 3.4 : -0.6, hy + 6.4);
+    c.lineTo(back ? 3.7 : 0.2, hy - 0.6);
+    c.closePath();
+    c.fill();
+  }
   ellipse(c, 0.3, hy, 2.9, 3.2, look.skin);
   if (look.hair) {
     c.fillStyle = look.hair;
@@ -278,6 +292,22 @@ export const PEOPLE = {
   strollerB: { skin: SKINS[2]!, hair: HAIR, robe: 'long', cloth: '#dccba6', sash: C.blue },
   strollerC: { skin: SKINS[1]!, hair: '#3a2a22', robe: 'long', cloth: '#c98f5a' },
   strollerD: { skin: SKINS[1]!, hair: null, robe: 'kilt', cloth: '#b9c4a0' },
+  /** Elle rapporte l'eau du puits. */
+  strollerE: {
+    skin: SKINS[2]!, hair: HAIR, robe: 'long', cloth: '#f7f0e0', armsUp: true, tresses: true,
+    front: (c) => {
+      ellipse(c, 0.3, HEAD - 3.2, 3.3, 3.8, '#a8553a');
+      ellipse(c, -0.6, HEAD - 4.4, 1.1, 1.8, '#c4714f');
+      c.fillStyle = '#7d3a26';
+      c.fillRect(-1.1, HEAD - 8.2, 2.8, 1.5);
+    },
+  },
+  strollerF: { skin: SKINS[0]!, hair: HAIR, robe: 'long', cloth: '#5f9a86', sash: C.gold, tresses: true },
+  strollerG: { skin: SKINS[1]!, hair: HAIR, robe: 'kilt', cloth: LINEN, size: 0.66 },
+  strollerH: {
+    skin: SKINS[1]!, hair: '#cfc6b6', robe: 'long', cloth: '#cbb491',
+    front: (c, _b, s) => limb(c, 5 + s * 0.9, 0, 4.2, -15, 1.2, C.wood),
+  },
 } as const satisfies Record<string, Look>;
 
 const loadedPorter = (good: Good): Look =>
@@ -293,6 +323,7 @@ export function personArt(name: PersonLook, back: boolean, frame: number): Art {
   ctx.scale(RES, RES);
   ctx.translate(FOOT_X, FOOT_Y);
   const look: Look = name.startsWith('load-') ? loadedPorter(name.slice(5) as Good) : PEOPLE[name as keyof typeof PEOPLE];
+  ctx.scale(look.size ?? 1, look.size ?? 1);
   person(ctx, look, back, frame / WALK_FRAMES);
   return { canvas, ax: FOOT_X, ay: FOOT_Y };
 }
