@@ -217,7 +217,7 @@ export function foodForecast(w: World): FoodMonth[] {
   const f = foodOutlook(w);
   const start = dateOf(w.s.tick).month;
   let fish = 0;
-  for (const b of w.s.buildings) if (b.type === 'fishery') fish += monthlyOutput(b);
+  for (const b of w.s.buildings) if (b.type === 'fishery') fish += monthlyOutput(w, b);
   let reserve = f.reserve;
   const months: FoodMonth[] = [];
   for (let i = 0; i < 12; i++) {

@@ -4,6 +4,7 @@ import { TICKS_PER_DAY } from '../data/time';
 import { CELLS, eachCell, inMap, xOf, yOf } from './grid';
 import { TAX } from '../data/balance';
 import { PARTNERS, TRADE_GOODS, type PartnerId, type TradeGood } from '../data/trade';
+import { answerRefusal, resolve, type Answer } from './systems/encounters';
 import { feastRefusal, holdFeast } from './systems/favor';
 import { leaveCity } from './systems/population';
 import { openRoute, routeRefusal } from './systems/trade';
@@ -21,6 +22,7 @@ export type Command =
   | { type: 'palace'; deal: PalaceDeal }
   | { type: 'tax'; rate: number }
   | { type: 'feast' }
+  | { type: 'answer'; answer: Answer }
   | { type: 'keepPlaying' }
   | { type: 'route'; partner: PartnerId }
   | { type: 'trade'; good: TradeGood; rule: TradeRule };
@@ -73,6 +75,12 @@ export function apply(w: World, c: Command): Result {
       const refusal = feastRefusal(w);
       if (refusal) return no(refusal);
       holdFeast(w);
+      return { ok: true, cost: 0 };
+    }
+    case 'answer': {
+      const refusal = answerRefusal(w, c.answer);
+      if (refusal) return no(refusal);
+      resolve(w, c.answer);
       return { ok: true, cost: 0 };
     }
     case 'route': {

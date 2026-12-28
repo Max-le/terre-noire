@@ -1,4 +1,5 @@
 import type { BuildingType, LaborGroup } from '../data/buildings';
+import type { EventId } from '../data/events';
 import type { Good } from '../data/goods';
 import type { PartnerId, TradeGood } from '../data/trade';
 
@@ -209,6 +210,12 @@ export interface GameState {
   /** Taux d'impôt, en pour cent. */
   taxRate: number;
   trade: TradeState;
+  /** Rencontre en attente d'une réponse, date de la prochaine, et les deux dernières vécues. */
+  encounter: { id: EventId; until: number } | null;
+  nextEncounter: number;
+  recentEncounters: EventId[];
+  /** Fin de l'effet du maître artisan, en ticks. */
+  masterUntil: number;
   /** Accumulateur d'arrivées, en centièmes de groupe. */
   arrivals: number;
   /** Ordre d'embauche des familles de métiers. */

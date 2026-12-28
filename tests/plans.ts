@@ -73,6 +73,8 @@ export class AutoPlayer {
         }
       }
       this.repair();
+      // Répond toujours oui quand la ville peut se le permettre.
+      if (this.s.encounter && !apply(this.w, { type: 'answer', answer: 0 }).ok) apply(this.w, { type: 'answer', answer: 1 });
       report?.(this.line());
     }
   }

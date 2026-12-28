@@ -29,6 +29,8 @@ export interface ScenarioDef {
   };
   /** Vrai si le feu et la maladie existent dans ce scénario. */
   hazards: boolean;
+  /** Vrai si des rencontres surviennent. */
+  events: boolean;
   /** Cités avec lesquelles on peut commercer. */
   partners: readonly PartnerId[];
   goals: readonly Goal[];
@@ -44,7 +46,7 @@ const ALL: readonly BuildingType[] = [...SECOND, 'quarry', 'pyramid'];
 
 /** Bac à sable : tout est permis, rien n'est exigé. */
 const free = (map: MapId, seed: number): ScenarioDef => ({
-  map, seed, money: 5000, gift: 400, unlocked: ALL, maxHouse: 7, hazards: true, partners: ['gebal', 'abou', 'oasis'],
+  map, seed, money: 5000, gift: 400, unlocked: ALL, maxHouse: 7, hazards: true, events: true, partners: ['gebal', 'abou', 'oasis'],
   flood: { mean: 14.5, spread: 4, fixed: [15] }, goals: [], years: 0,
 });
 
@@ -59,6 +61,7 @@ export const SCENARIOS = {
     maxHouse: 3,
     flood: { mean: 14.5, spread: 2, fixed: [15, 14] },
     hazards: false,
+    events: false,
     partners: [],
     goals: [],
     years: 0,
@@ -72,6 +75,7 @@ export const SCENARIOS = {
     maxHouse: 3,
     flood: { mean: 14.5, spread: 3, fixed: [15, 12, 14] },
     hazards: false,
+    events: false,
     partners: [],
     goals: [
       { type: 'population', value: 300 },
@@ -89,6 +93,7 @@ export const SCENARIOS = {
     maxHouse: 5,
     flood: { mean: 14.5, spread: 3.5, fixed: [14, 16] },
     hazards: true,
+    events: true,
     partners: ['gebal', 'oasis'],
     goals: [
       { type: 'population', value: 450 },
@@ -106,6 +111,7 @@ export const SCENARIOS = {
     maxHouse: 7,
     flood: { mean: 14, spread: 4.5, fixed: [14] },
     hazards: true,
+    events: true,
     partners: ['abou', 'gebal', 'oasis'],
     goals: [
       { type: 'pyramid', value: 6 },

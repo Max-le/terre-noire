@@ -1,5 +1,6 @@
 import { BUILDINGS, LABOR_GROUPS, type BuildingType } from '../data/buildings';
 import { FAVOR, MIGRATION, TAX, WALKERS } from '../data/balance';
+import { EVENTS } from '../data/events';
 import { GOODS } from '../data/goods';
 import { MAPS } from '../data/maps';
 import { SCENARIOS, type ScenarioDef, type ScenarioId } from '../data/scenarios';
@@ -18,7 +19,7 @@ import {
 /** Signaux ponctuels pour les sons et l'affichage. Ils ne sont pas enregistrés. */
 export interface GameEvent {
   type:
-    | 'built' | 'demolished' | 'upgrade' | 'decay' | 'coin' | 'good' | 'warn' | 'bad' | 'flood' | 'harvest' | 'feast' | 'stage' | 'monument'
+    | 'built' | 'demolished' | 'upgrade' | 'decay' | 'coin' | 'good' | 'warn' | 'bad' | 'flood' | 'harvest' | 'feast' | 'event' | 'stage' | 'monument'
     | 'won' | 'lost';
   tile: number;
 }
@@ -60,6 +61,10 @@ export function newGame(scenario: ScenarioId): GameState {
       routes: {},
       policy: Object.fromEntries(TRADE_GOODS.map((g) => [g, { mode: 'none', limit: 0 }])) as TradeState['policy'],
     },
+    encounter: null,
+    nextEncounter: START_TICK + EVENTS.firstAfterDays * TICKS_PER_DAY,
+    recentEncounters: [],
+    masterUntil: 0,
     arrivals: MIGRATION.firstWave * 100,
     laborOrder: [...LABOR_GROUPS],
     ledger: { year: emptyLedger(), last: emptyLedger() },

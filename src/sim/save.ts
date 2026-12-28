@@ -1,5 +1,6 @@
 import { TAX } from '../data/balance';
 import { BUILDING_TYPES, BUILDINGS, LABOR_GROUPS, type BuildingType } from '../data/buildings';
+import { EVENT_IDS } from '../data/events';
 import { GOODS } from '../data/goods';
 import { MAX_HOUSE_LEVEL } from '../data/housing';
 import { PYRAMID_STAGES } from '../data/monument';
@@ -135,6 +136,14 @@ function checkState(v: unknown): GameState {
   int(v, 'feastUntil', 0);
   int(v, 'taxRate', TAX.min, TAX.max);
   checkTrade(v.trade);
+  int(v, 'nextEncounter', 0);
+  int(v, 'masterUntil', 0);
+  need(Array.isArray(v.recentEncounters) && v.recentEncounters.length <= 2 && v.recentEncounters.every((id) => EVENT_IDS.includes(id)), 'recentEncounters');
+  if (v.encounter !== null) {
+    need(isObject(v.encounter), 'encounter');
+    oneOf(v.encounter, 'id', EVENT_IDS);
+    int(v.encounter, 'until', 0);
+  }
   bool(v, 'giftSent');
   bool(v, 'freed');
   oneOf(v, 'outcome', ['playing', 'won', 'lost']);

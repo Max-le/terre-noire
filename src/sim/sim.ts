@@ -1,5 +1,6 @@
 import { TICKS_PER_DAY } from '../data/time';
 import { dateOf } from './calendar';
+import { encounterDay } from './systems/encounters';
 import { favorDay } from './systems/favor';
 import { debtDay, financeMonth, financeYear } from './systems/finance';
 import { farmsDay, floodDay } from './systems/flood';
@@ -46,6 +47,7 @@ function newDay(w: World): void {
   favorDay(w);
   moraleDay(w);
   migrationDay(w);
+  encounterDay(w);
   debtDay(w);
   goalsDay(w);
 }

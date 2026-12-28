@@ -148,6 +148,26 @@ export function migrationDay(w: World): void {
   }
 }
 
+/** Places libres dans toute la ville. */
+export function vacancies(w: World): number {
+  let sum = 0;
+  for (const b of w.s.buildings) if (b.house && !b.burning) sum += Math.max(0, vacancy(b));
+  return sum;
+}
+
+/** Installe tout de suite jusqu'à `groups` familles. Renvoie le nombre de personnes attendues. */
+export function welcome(w: World, groups: number): number {
+  let people = 0;
+  for (let i = 0; i < groups; i++) {
+    const house = roomiest(w);
+    if (!house) break;
+    const before = house.house!.incoming;
+    sendSettlers(w, house);
+    people += house.house!.incoming - before;
+  }
+  return people;
+}
+
 /** La maison la plus vide, la plus ancienne en cas d'égalité. */
 function roomiest(w: World): Building | undefined {
   let best: Building | undefined;

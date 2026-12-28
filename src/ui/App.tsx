@@ -7,6 +7,7 @@ import { OUTCOME_TEXT, SCENARIO_TEXT, n, plural } from '../text/fr';
 import { Advisors, type AdviceId } from './Advisors';
 import { BuildMenu } from './BuildMenu';
 import { Dialog } from './Dialog';
+import { Encounter } from './Encounter';
 import { InfoPanel } from './InfoPanel';
 import { Lesson } from './Lesson';
 import { Messages } from './Messages';
@@ -78,6 +79,7 @@ function Screen() {
         {game.tutorial && !game.selection && <Lesson onMission={() => start('furrow')} />}
         <div class="bottom"><Nilometer /><OverlayPicker /><MiniMap /></div>
       </aside>
+      <Encounter />
       <Messages />
       <TipBubble />
       {advice && <Advisors open={advice} onOpen={setAdvice} onClose={() => setAdvice(null)} />}

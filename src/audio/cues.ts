@@ -7,7 +7,7 @@ export const SCALE = [146.83, 155.56, 185.0, 196.0, 220.0, 233.08, 261.63, 293.6
 export type Cue = GameEvent['type'] | 'click' | 'road';
 
 export const CUES = [
-  'click', 'road', 'built', 'demolished', 'coin', 'upgrade', 'decay', 'good', 'warn', 'bad', 'flood', 'harvest', 'feast', 'stage', 'monument', 'won', 'lost',
+  'click', 'road', 'built', 'demolished', 'coin', 'upgrade', 'decay', 'good', 'warn', 'bad', 'flood', 'harvest', 'feast', 'event', 'stage', 'monument', 'won', 'lost',
 ] as const satisfies readonly Cue[];
 
 /** Joue un effet. `n` : bruit blanc, `strings` : une corde pincée par note de la gamme. */
@@ -62,6 +62,11 @@ export function playCue(o: Out, n: AudioBuffer, strings: readonly AudioBuffer[],
       hiss(o, n, 'bandpass', 260, 900, now, 3.4, 0.3, 0.8, 1.6);
       hiss(o, n, 'lowpass', 300, 160, now + 0.6, 3.6, 0.28, 0.6, 1.4);
       reed(o, n, 146.8, now + 0.4, 2.4, 0.08);
+      break;
+    case 'event':
+      sistrum(o, n, now, 0.12);
+      reed(o, n, SCALE[7]!, now + 0.05, 0.42, 0.1);
+      reed(o, n, SCALE[9]!, now + 0.45, 0.7, 0.11);
       break;
     case 'harvest':
       for (let i = 0; i < 8; i++) hiss(o, n, 'highpass', 5200, 4600, now + i * 0.11, 0.07, i % 2 ? 0.07 : 0.13);

@@ -38,6 +38,7 @@ function Sheet(props: { title: string; image: string; children: ComponentChildre
   const { game } = useWorld();
   return (
     <section class="info sheet" aria-label={props.title} data-testid="info">
+      <div class="info-body">
       <header>
         <img src={props.image} alt="" width="84" height="66" />
         <div>
@@ -47,6 +48,7 @@ function Sheet(props: { title: string; image: string; children: ComponentChildre
         <button type="button" class="icon-button" aria-label="Fermer la fiche" title="Fermer (Échap)" onClick={() => game.select(null)}><Icon.close /></button>
       </header>
       {props.children}
+      </div>
     </section>
   );
 }
@@ -220,11 +222,12 @@ function StockRows({ b }: { b: Building }) {
 }
 
 function MakerRows({ b }: { b: Building }) {
+  const { w } = useWorld();
   const { makes } = BUILDINGS[b.type];
   const { good, perMonth, uses } = makes!;
   return (
     <>
-      <Row label="Production">{n(Math.round(monthlyOutput(b)))} {GOOD_TEXT[good].toLowerCase()} par mois sur {perMonth}</Row>
+      <Row label="Production">{n(Math.round(monthlyOutput(w, b)))} {GOOD_TEXT[good].toLowerCase()} par mois sur {perMonth}</Row>
       {uses && <Row label={GOOD_TEXT[uses.good]} tone={b.stock![uses.good] < uses.perUnit ? 'warn' : undefined}>{b.stock![uses.good] < uses.perUnit ? 'en attente de livraison' : `${n(b.stock![uses.good])} en réserve`}</Row>}
       {b.stock![good] > 0 && <Row label="À livrer" tone={b.stock![good] >= OUTPUT_LIMIT ? 'warn' : undefined}>{n(b.stock![good])}{b.stock![good] >= OUTPUT_LIMIT ? ', atelier à l’arrêt' : ''}</Row>}
     </>

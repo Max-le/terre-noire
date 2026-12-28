@@ -1,4 +1,5 @@
 import type { BuildingType, LaborGroup, MenuGroup } from '../data/buildings';
+import { EVENTS, type EventId } from '../data/events';
 import type { Good } from '../data/goods';
 import type { Need } from '../data/housing';
 import type { ScenarioId } from '../data/scenarios';
@@ -157,6 +158,25 @@ export const LOG_TEXT: Record<string, (p: P) => string> = {
   'trade.noWarehouse': (p) => `La caravane de ${PARTNER_TEXT[p.partner as PartnerId].name} ne trouve pas d’entrepôt ouvert.`,
   'site.stage': (p) => `Pyramide : étage ${p.stage} sur ${p.stages} terminé.`,
   'site.done': () => 'La pyramide est achevée. Sa pointe d’or brille au-dessus du fleuve.',
+  'event.nomads': () => 'Des nomades s’arrêtent aux portes de la ville.',
+  'event.nomads.yes': (p) => `${plural(Number(p.people), 'nomade s’installe', 'nomades s’installent')} en ville.`,
+  'event.locusts': () => 'Un nuage de sauterelles approche des champs.',
+  'event.locusts.yes': () => 'La fumée a détourné les sauterelles.',
+  'event.locusts.hit': (p) => `Les sauterelles ont mangé ${p.loss} % des épis.`,
+  'event.locusts.miss': () => 'Le vent a tourné. Les sauterelles sont passées plus loin.',
+  'event.levy': () => 'Un messager du palais demande du grain.',
+  'event.levy.yes': (p) => `Le palais vous remercie et paie ${n(p.pay!)} debens.`,
+  'event.levy.no': () => 'Le messager repart les mains vides. Les prêtres l’ont entendu.',
+  'event.master': () => 'Un maître artisan est de passage.',
+  'event.master.yes': (p) => `Potiers et papetiers produisent ${p.bonus} % de plus pendant un an.`,
+  'event.bull': () => 'Un veau tacheté est né près du temple.',
+  'event.bull.yes': (p) => `La ville fête le veau sacré : ${p.favor} points de faveur.`,
+  'event.bull.no': (p) => `Le veau est vendu ${n(p.sale!)} debens. Les prêtres font la grimace.`,
+  'event.barge': () => 'Une barge chargée de pierre s’est échouée.',
+  'event.barge.yes': (p) => `${p.stone} blocs de pierre rejoignent l’entrepôt.`,
+  'event.fever': () => 'Une fièvre monte des marais.',
+  'event.fever.yes': () => 'Les remèdes ont été distribués à temps.',
+  'event.fever.no': () => 'La fièvre se répand dans les maisons.',
   'house.unreachable': () => 'Des arrivants ne trouvent pas de chemin jusqu’à une maison.',
   'city.leaving': () => 'Le moral est si bas que des familles quittent la ville.',
   'gift.sent': (p) => `Premier grenier ouvert : le palais vous offre ${n(p.amount!)} grains, la caravane arrive.`,
@@ -167,6 +187,66 @@ export const LOG_TEXT: Record<string, (p: P) => string> = {
   'palaceBuys.done': (p) => `Le palais emporte ${n(p.amount!)} grains et paie ${n(p.price!)} debens.`,
   'debt.start': () => 'Le trésor est vide. Après un an de dette, le palais vous remplacera.',
   'debt.half': () => 'Six mois de dette. Le palais perd patience.',
+};
+
+/** Rencontres : contexte et réponses. Chaque réponse annonce son prix et son effet. */
+export const EVENT_TEXT: Record<EventId, { title: string; text: string; answers: readonly [{ label: string; effect: string }, { label: string; effect: string }] }> = {
+  nomads: {
+    title: 'Des nomades aux portes',
+    text: 'Quatre familles du désert demandent l’hospitalité. Elles ont faim et savent travailler.',
+    answers: [
+      { label: 'Les accueillir', effect: `${EVENTS.nomads.grain} grains, jusqu’à ${EVENTS.nomads.groups * 5} habitants de plus` },
+      { label: 'Les renvoyer', effect: `faveur des dieux −${EVENTS.nomads.snubFavor}` },
+    ],
+  },
+  locusts: {
+    title: 'Des sauterelles',
+    text: 'Un nuage sombre vient du sud. Dans deux jours, il sera au-dessus des blés.',
+    answers: [
+      { label: 'Enfumer les champs', effect: `${EVENTS.locusts.cost} debens, récolte sauvée` },
+      { label: 'Attendre', effect: `une chance sur deux de perdre ${EVENTS.locusts.loss} % des épis` },
+    ],
+  },
+  levy: {
+    title: 'Le palais demande du grain',
+    text: 'Une cité voisine a faim. Le palais compte sur vos greniers.',
+    answers: [
+      { label: 'Envoyer le grain', effect: `${EVENTS.levy.grain} grains contre ${EVENTS.levy.pay} debens` },
+      { label: 'Refuser', effect: `faveur des dieux −${EVENTS.levy.snubFavor}` },
+    ],
+  },
+  master: {
+    title: 'Un maître artisan',
+    text: 'Il connaît des secrets de four et de colle. Il resterait bien quelque temps, contre un bon salaire.',
+    answers: [
+      { label: 'L’engager', effect: `${EVENTS.master.cost} debens, poterie et papyrus +${EVENTS.master.bonus} % pendant un an` },
+      { label: 'Le laisser partir', effect: 'aucun effet' },
+    ],
+  },
+  bull: {
+    title: 'Un veau sacré',
+    text: 'Il porte une lune blanche au front. Les prêtres y voient un signe. Un marchand y voit un bon prix.',
+    answers: [
+      { label: 'L’offrir au temple', effect: `${EVENTS.bull.cost} debens, faveur des dieux +${EVENTS.bull.favor}` },
+      { label: 'Le vendre', effect: `+${EVENTS.bull.sale} debens, faveur −${EVENTS.bull.saleFavor}` },
+    ],
+  },
+  barge: {
+    title: 'Une barge échouée',
+    text: 'Son capitaine cède la cargaison de pierre avant que le fleuve ne la prenne.',
+    answers: [
+      { label: 'Racheter la pierre', effect: `${EVENTS.barge.cost} debens, ${EVENTS.barge.stone} blocs à l’entrepôt` },
+      { label: 'Passer son chemin', effect: 'aucun effet' },
+    ],
+  },
+  fever: {
+    title: 'La fièvre des marais',
+    text: 'Après la crue, l’air est lourd et les enfants toussent. Les médecins demandent des remèdes.',
+    answers: [
+      { label: 'Payer les remèdes', effect: `${EVENTS.fever.cost} debens, risque de maladie en forte baisse` },
+      { label: 'Laisser passer', effect: 'risque de maladie en hausse partout' },
+    ],
+  },
 };
 
 /** Points à surveiller, dans le conseil de la ville. */
