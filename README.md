@@ -119,8 +119,8 @@ fixe). Indiquez le modèle du Mac, copiez le tableau et collez-le ici à la plac
 | Images les plus lentes | à mesurer |
 
 Seul indice disponible : sur le processeur de ce serveur (Intel i5-3320M, 2012), le calcul du jeu prend
-environ 5 à 6 ms par image dans cette scène, sur les 16,7 ms permises à 60 images par seconde. Le temps
-de dessin par la carte graphique n'est pas compris dans ce chiffre.
+environ 6 ms par image dans cette scène, en 1280 × 720, sur les 16,7 ms permises à 60 images par seconde.
+Le temps de dessin par la carte graphique n'est pas compris dans ce chiffre.
 
 ## Tests
 

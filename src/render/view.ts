@@ -544,7 +544,8 @@ function cutout(s: Stamp, width: number, height: number): string {
   canvas.height = height * 2;
   const ctx = canvas.getContext('2d')!;
   ctx.imageSmoothingQuality = 'high';
-  const k = Math.min((width * 2) / s.w, (height * 2) / s.h, 1);
+  // Les petits dessins (personnages, animaux) sont agrandis pour occuper leur cadre.
+  const k = Math.min((width * 1.84) / s.w, (height * 1.84) / s.h, 1.7);
   ctx.drawImage(s.page.canvas, s.x, s.y, s.w, s.h, width - (s.w * k) / 2, height - (s.h * k) / 2, s.w * k, s.h * k);
   const url = canvas.toDataURL();
   cutouts.set(s, sizes.set(width * 4096 + height, url));

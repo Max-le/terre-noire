@@ -3,7 +3,7 @@ import type { Game } from '../app/game';
 import { MISSIONS, type ScenarioId } from '../data/scenarios';
 import type { GameState } from '../sim/types';
 import { listCities, saveCity } from '../persistence/store';
-import { OUTCOME_TEXT, SCENARIO_TEXT, SHORTCUTS, duration, n } from '../text/fr';
+import { EPILOGUE, OUTCOME_TEXT, SCENARIO_TEXT, SHORTCUTS, duration, n } from '../text/fr';
 import { Advisors, type AdviceId } from './Advisors';
 import { BuildMenu } from './BuildMenu';
 import { Dialog } from './Dialog';
@@ -213,7 +213,7 @@ function Ending({ onStart }: { onStart: (id: ScenarioId) => void }) {
   const next = won ? MISSIONS[at + 1] : undefined;
   return (
     <Dialog title={text.title} testId="ending" wide banner={game.view.diorama(won ? 'won' : 'lost', 640, 220)} mood={won ? 'won' : 'lost'}>
-      <p class="prose" data-testid="outcome" data-outcome={s.outcome}>{text.text}</p>
+      <p class="prose" data-testid="outcome" data-outcome={s.outcome}>{won && at === MISSIONS.length - 1 ? EPILOGUE : text.text}</p>
       <dl class="tally">
         <div><dt>Durée</dt><dd>{duration(game.months)}{won && game.faster && ', votre meilleur temps'}</dd></div>
         <div><dt>Habitants au plus fort</dt><dd>{n(s.stats.peak)}</dd></div>
@@ -222,8 +222,8 @@ function Ending({ onStart }: { onStart: (id: ScenarioId) => void }) {
       </dl>
       <div class="stack">
         {next && <button type="button" class="primary" data-testid="next-mission" onClick={() => onStart(next)}>Mission suivante : {SCENARIO_TEXT[next].name}</button>}
-        <button type="button" class={next ? '' : 'primary'} onClick={() => onStart(s.scenario as ScenarioId)}>Rejouer</button>
-        {won && <button type="button" data-testid="keep-playing" onClick={() => game.keepPlaying()}>Continuer cette ville</button>}
+        {won && <button type="button" class={next ? '' : 'primary'} data-testid="keep-playing" onClick={() => game.keepPlaying()}>Continuer cette ville</button>}
+        <button type="button" class={won ? '' : 'primary'} onClick={() => onStart(s.scenario as ScenarioId)}>Rejouer</button>
         <button type="button" onClick={() => game.close()}>Accueil</button>
       </div>
     </Dialog>

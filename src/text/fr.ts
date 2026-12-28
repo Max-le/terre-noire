@@ -329,6 +329,9 @@ export const OVERLAY_TEXT = {
   beauty: { name: 'Cadre de vie', low: 'laid', high: 'agréable' },
 } as const;
 
+/** Fin de la dernière mission. */
+export const EPILOGUE = 'La pyramide se dresse au bord du désert, et votre nom est gravé à sa base. Vous avez rempli les trois missions du palais. Le fleuve, lui, montera encore l’an prochain.';
+
 export const OUTCOME_TEXT: Record<string, { title: string; text: string }> = {
   won: { title: 'Mission accomplie', text: 'Le palais est satisfait de votre travail.' },
   'lost.debt': { title: 'Le palais vous remplace', text: 'La ville est restée endettée une année entière.' },
