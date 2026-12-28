@@ -5,6 +5,8 @@ import { expect, test } from './fixtures';
  * jeu sont utilisés. Les décisions s'appuient sur ce que la barre du haut affiche.
  */
 test('mission 1 gagnée par l’interface', async ({ page, d, start }) => {
+  // Une vingtaine de mois de jeu en vraie vitesse : deux à trois minutes, davantage sans carte graphique.
+  test.setTimeout(600_000);
   await start('furrow');
 
   // En pause : le premier quartier, au bord de la route royale, et une ferme sur la plaine.
@@ -72,4 +74,11 @@ test('mission 1 gagnée par l’interface', async ({ page, d, start }) => {
   // La réussite est retenue sur l'accueil.
   await page.getByRole('button', { name: 'Accueil' }).click();
   await expect(page.getByTestId('start-furrow')).toContainText('Réussie');
+
+  // La sauvegarde automatique du dernier nouvel an permet de reprendre, même après avoir rechargé la page.
+  await page.reload();
+  await page.getByTestId('continue').click();
+  await page.getByTestId('date').waitFor();
+  expect((await d.date()).year).toBeGreaterThanOrEqual(2);
+  expect(await population()).toBeGreaterThan(100);
 });

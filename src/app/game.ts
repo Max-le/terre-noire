@@ -67,6 +67,7 @@ export class Game {
   private raf = 0;
   private savedYear = 0;
   private guides: CellMark[] = [];
+  private sparklers: { at: number; tile: number; color: number }[] = [];
   private readonly listeners = new Set<() => void>();
   private readonly tipListeners = new Set<() => void>();
 
@@ -106,6 +107,7 @@ export class Game {
     this.backlog = 0;
     this.speed = 0;
     this.guides = [];
+    this.sparklers = [];
     this.savedYear = dateOf(state.tick).year;
     this.view.camera.zoom = 1;
     const [x, y] = MAPS[this.world.def.map].start;
@@ -205,6 +207,7 @@ export class Game {
       for (const e of w.events) this.react(e);
       w.events = [];
     }
+    this.lightSparklers(now);
     const running = w && this.speed > 0 && !this.held && w.s.outcome === 'playing';
     // Sans partie, la vue montre la cité de l'accueil, qui vit à vitesse normale.
     if (!w) {
@@ -230,10 +233,34 @@ export class Game {
   private react(e: GameEvent): void {
     const scenario = this.world?.s.scenario as ScenarioId;
     if (e.type === 'won' && !this.prefs.won.includes(scenario)) this.setPrefs({ won: [...this.prefs.won, scenario] });
+    if (e.type === 'stage' || e.type === 'monument') this.celebrate(e.tile, e.type === 'monument' ? 26 : 8, [0xffe08a, 0xffc145, 0xfff3d0]);
+    if (e.type === 'monument') this.view.camera.glideTo(xOf(e.tile), yOf(e.tile));
+    if (e.type === 'feast' || e.type === 'won') this.celebrate(-1, 34, [0xe0523a, 0x4f9fd0, 0xffc145, 0x5fb48a, 0xfff3d0]);
+    if (e.type === 'harvest') this.celebrate(-2, 12, [0xf2c84a, 0xffe08a]);
     if (e.type === 'upgrade') this.view.burst(e.tile, 0xffe08a);
     else if (e.type === 'decay') this.view.burst(e.tile, 0x8a6a52);
     else if (e.type === 'demolished') this.view.dust(e.tile, 2);
     this.onEvent(e);
+  }
+
+  /** Gerbes de couleur étalées sur quelques secondes. `tile` : -1 pour toute la ville, -2 pour les fermes. */
+  private celebrate(tile: number, count: number, colors: readonly number[]): void {
+    const w = this.world;
+    if (!w) return;
+    const spots = tile >= 0 ? [] : w.s.buildings.filter((b) => (tile === -2 ? b.farm : b.house && b.house.pop > 0)).map((b) => b.y * 64 + b.x);
+    if (tile < 0 && !spots.length) return;
+    const now = performance.now();
+    for (let i = 0; i < count; i++) {
+      this.sparklers.push({ at: now + i * 130, tile: tile >= 0 ? tile : spots[(i * 7) % spots.length]!, color: colors[i % colors.length]! });
+    }
+    this.sparklers.sort((a, b) => a.at - b.at);
+  }
+
+  private lightSparklers(now: number): void {
+    while (this.sparklers.length && this.sparklers[0]!.at <= now) {
+      const s = this.sparklers.shift()!;
+      this.view.burst(s.tile, s.color, 13);
+    }
   }
 
   setSpeed(speed: 0 | 1 | 2 | 3): void {

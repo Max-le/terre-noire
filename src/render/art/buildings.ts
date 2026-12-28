@@ -368,7 +368,7 @@ export const farmArt = (stage: number): Art =>
   drawArt(3, 46, (i) => {
     const { ctx, d } = i;
     const flooded = stage === FARM_FLOODED;
-    const soil = flooded ? '#4d6a63' : '#5b4631';
+    const soil = flooded ? '#66694f' : '#5b4631';
     i.slab(0.04, 0.04, 2.92, 2.92, 0, alpha(flooded ? '#6b6a4b' : '#7b6243', flooded ? 0.65 : 0.95));
     const plots: [number, number, number, number][] = [
       [0.12, 1.12, 1.32, 1.76], [1.56, 1.12, 1.32, 1.76], [1.2, 0.12, 1.68, 0.88],

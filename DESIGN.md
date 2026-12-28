@@ -74,6 +74,24 @@ temps : trop de maisons pour un seul marché, et les passages s'espacent.
 - **Dieux** : la faveur dépend des temples et des fêtes. Elle pousse la crue vers le bon niveau, ou
   vers les extrêmes.
 
+## Rencontres
+
+De temps en temps, un imprévu demande une réponse : nomades, sauterelles, messager du palais, maître
+artisan, veau sacré, barge échouée, fièvre. Deux réponses, dont le prix et l'effet sont écrits avant de
+choisir. Le jeu ne s'arrête pas : attendre est aussi une réponse.
+
+## Argent
+
+Le palais verse une dotation, plafonnée. Le reste vient des impôts (là où un scribe passe), des caravanes
+des cités voisines, et du grain vendu au palais.
+
+## Ce que l'on voit
+
+La lecture prime. Un problème se voit d'abord sur la carte (pastille, maison qui décline), puis s'explique
+sur la fiche, puis se retrouve au conseil. Les saisons se lisent dans le paysage : eau limoneuse, plaine
+verte, épis dorés, terre craquelée. L'interface reprend les outils du scribe : papyrus, encre noire, encre
+rouge pour les titres et les alertes, et un nilomètre pour la crue.
+
 ## Le monument
 
 Une pyramide à degrés, bâtie étage par étage avec la pierre livrée. Le chantier avance surtout

@@ -40,6 +40,8 @@ export const MONEY = {
   grantPer100: 22,
   /** Dotation mensuelle minimale, même pour une ville vide. */
   grantBase: 8,
+  /** Au-delà, une grande ville doit vivre de ses impôts et de son commerce. */
+  grantMax: 62,
   /** Dette au-delà de laquelle on ne peut plus construire. */
   creditLimit: -200,
   /** Part du prix rendue lors d'une démolition, en centièmes. */

@@ -7,7 +7,7 @@ import type { World } from '../world';
 import { emptyLedger } from '../world';
 
 export const monthlyGrant = (w: World): number =>
-  MONEY.grantBase + Math.floor((w.s.stats.population * MONEY.grantPer100) / 100);
+  Math.min(MONEY.grantMax, MONEY.grantBase + Math.floor((w.s.stats.population * MONEY.grantPer100) / 100));
 
 /** Un bâtiment suspendu coûte moitié moins. */
 export function monthlyUpkeep(w: World): number {
