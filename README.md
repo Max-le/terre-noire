@@ -1,4 +1,4 @@
-# Terre Noire
+# PharaOS
 
 Un jeu de construction de ville au bord du Nil, dans le navigateur. Une seule moisson par an, une crue
 que l'on devine sans la connaître, et une cité entière à nourrir jusqu'à la suivante.

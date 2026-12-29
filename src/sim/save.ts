@@ -12,6 +12,7 @@ import { LEDGER_KEYS, WALKER_KINDS, type GameState, type MapState } from './type
 import { hasStock } from './world';
 
 /** Reconnaît un fichier du jeu. */
+// Ancien nom du jeu, gardé pour que les sauvegardes existantes restent lisibles.
 export const SAVE_FORMAT = 'terre-noire';
 /** À augmenter à chaque changement de la forme de l'état. */
 export const SAVE_VERSION = 1;

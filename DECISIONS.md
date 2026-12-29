@@ -2,7 +2,7 @@
 
 Choix faits sans demander, avec leur raison. Le plus récent en bas.
 
-1. **Nom : « Terre Noire ».** « Akhet », le premier choix, est déjà porté par plusieurs jeux, dont
+1. **Nom : « Terre Noire », devenu « PharaOS » à l'ouverture du code (29 décembre 2026).** « Akhet », le premier choix, est déjà porté par plusieurs jeux, dont
    un jeu de stratégie sur la crue du Nil.
 2. **Langue.** Jeu et documents en français, identifiants de code en anglais. Les textes du jeu sont
    regroupés dans `src/text` pour permettre une autre langue plus tard.

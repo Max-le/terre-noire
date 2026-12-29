@@ -70,7 +70,7 @@ test('les fichiers invalides ou incompatibles sont refusés avec un message clai
     await expect(page.getByTestId('save-item')).toHaveCount(0);
   };
   await refuse('ceci n’est pas du JSON', 'illisible');
-  await refuse('{"hello":"world"}', 'ne vient pas de Terre Noire');
+  await refuse('{"hello":"world"}', 'ne vient pas de PharaOS');
   await refuse(JSON.stringify({ ...good, version: good.version + 1 }), 'version plus récente');
   await refuse(JSON.stringify({ ...good, version: 0 }), 'version trop ancienne');
   await refuse(JSON.stringify({ ...good, city: good.city.replace('"money":', '"money":9') }), 'abîmée');
