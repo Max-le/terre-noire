@@ -3,7 +3,6 @@ import { dateOf } from '../sim/calendar';
 import { parseSave, readSave, toSaveFile, type SaveFile } from '../sim/save';
 import type { GameState } from '../sim/types';
 
-// Ancien nom du jeu, gardé pour retrouver les parties déjà enregistrées.
 const DB_NAME = 'terre-noire';
 const DB_VERSION = 1;
 const SAVES = 'saves';
@@ -117,7 +116,7 @@ export const exportText = (state: GameState): string => JSON.stringify(toSaveFil
 
 export function fileNameFor(name: string): string {
   const slug = name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-  return `pharaos-${slug || 'ville'}.json`;
+  return `terre-noire-${slug || 'ville'}.json`;
 }
 
 /** Contrôle un fichier importé et le range parmi les parties. Lève une LoadError s'il est refusé. */

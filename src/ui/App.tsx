@@ -71,13 +71,13 @@ function Screen() {
       setAdvice(null);
       setOpen('saves');
     };
-    window.addEventListener('pharaos:escape', onEscape);
-    window.addEventListener('pharaos:council', onCouncil);
-    window.addEventListener('pharaos:save', onSave);
+    window.addEventListener('terre-noire:escape', onEscape);
+    window.addEventListener('terre-noire:council', onCouncil);
+    window.addEventListener('terre-noire:save', onSave);
     return () => {
-      window.removeEventListener('pharaos:escape', onEscape);
-      window.removeEventListener('pharaos:council', onCouncil);
-      window.removeEventListener('pharaos:save', onSave);
+      window.removeEventListener('terre-noire:escape', onEscape);
+      window.removeEventListener('terre-noire:council', onCouncil);
+      window.removeEventListener('terre-noire:save', onSave);
     };
   }, [game, advice, open]);
   useEffect(() => {

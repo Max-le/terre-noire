@@ -18,9 +18,9 @@ async function boot(): Promise<void> {
   const game = new Game(view);
   new ResizeObserver(() => view.resize(Math.max(1, host.clientWidth), Math.max(1, host.clientHeight))).observe(host);
   bindInput(game, {
-    onEscape: () => window.dispatchEvent(new Event('pharaos:escape')),
-    onCouncil: () => window.dispatchEvent(new Event('pharaos:council')),
-    onSave: () => window.dispatchEvent(new Event('pharaos:save')),
+    onEscape: () => window.dispatchEvent(new Event('terre-noire:escape')),
+    onCouncil: () => window.dispatchEvent(new Event('terre-noire:council')),
+    onSave: () => window.dispatchEvent(new Event('terre-noire:save')),
     blocked: () => game.held,
   });
   applyTextures();
@@ -53,5 +53,5 @@ async function boot(): Promise<void> {
 boot().catch((error: unknown) => {
   console.error(error);
   const ui = document.getElementById('ui')!;
-  ui.innerHTML = '<div class="splash"><p>PharaOS n’a pas pu démarrer. Ce jeu a besoin de WebGL 2 : activez l’accélération graphique du navigateur, ou essayez une version récente de Chrome, Safari, Firefox ou Edge.</p></div>';
+  ui.innerHTML = '<div class="splash"><p>Terre Noire n’a pas pu démarrer. Ce jeu a besoin de WebGL 2 : activez l’accélération graphique du navigateur, ou essayez une version récente de Chrome, Safari, Firefox ou Edge.</p></div>';
 });

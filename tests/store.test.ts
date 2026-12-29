@@ -32,7 +32,7 @@ describe('IndexedDB', () => {
     const w = city(7);
     const id = await saveCity('Pour export', w.s);
     const { text, fileName } = await exportCity(id);
-    expect(fileName).toBe('pharaos-pour-export.json');
+    expect(fileName).toBe('terre-noire-pour-export.json');
     const { id: imported, state } = await importCity(text, 'Revenue');
     expect(fingerprint(state)).toBe(fingerprint(w.s));
     expect(fingerprint(await loadCity(imported))).toBe(fingerprint(w.s));
@@ -67,6 +67,6 @@ describe('IndexedDB', () => {
 });
 
 it('le nom du fichier exporté est sans accent ni espace', () => {
-  expect(fileNameFor('Le début, an 3 !')).toBe('pharaos-le-debut-an-3.json');
-  expect(fileNameFor('***')).toBe('pharaos-ville.json');
+  expect(fileNameFor('Le début, an 3 !')).toBe('terre-noire-le-debut-an-3.json');
+  expect(fileNameFor('***')).toBe('terre-noire-ville.json');
 });

@@ -69,7 +69,7 @@ export function Saves(props: { state?: GameState; onLoad: (state: GameState) => 
     void attempt(async () => {
       if (file.size > MAX_FILE_BYTES) throw new LoadError('notOurs');
       const text = await file.text();
-      const { state: city } = await importCity(text, file.name.replace(/\.json$/i, '').replace(/^(pharaos|terre-noire)-/, '').replace(/-/g, ' '));
+      const { state: city } = await importCity(text, file.name.replace(/\.json$/i, '').replace(/^terre-noire-/, '').replace(/-/g, ' '));
       await refresh();
       return `Ville importée : ${SCENARIO_TEXT[city.scenario as ScenarioId].name}, an ${dateOf(city.tick).year}. Elle est dans la liste.`;
     });

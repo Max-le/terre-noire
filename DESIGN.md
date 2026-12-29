@@ -1,7 +1,7 @@
-# PharaOS : document de conception
+# Terre Noire : document de conception
 
-*PharaOS* est un jeu de construction de ville en vue isométrique. Le joueur dirige une
-nouvelle cité au bord du Nil. Le titre joue sur « Pharaon ». La ville vit de la « terre noire » (*Kemet*) : le limon déposé
+*Terre Noire* est un jeu de construction de ville en vue isométrique. Le joueur dirige une
+nouvelle cité au bord du Nil. Le titre vient de *Kemet*, « la terre noire » : le limon déposé
 chaque année par la crue, sans lequel il n'y a pas de récolte.
 
 ## Les quatre idées du jeu

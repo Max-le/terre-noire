@@ -399,8 +399,8 @@ export const LESSON_TEXT: Record<LessonId, { title: string; text: string; tip?: 
 };
 
 export const PROBLEM_TEXT: Record<LoadProblem, string> = {
-  notJson: 'Ce fichier est illisible. Ce n’est pas une sauvegarde de PharaOS.',
-  notOurs: 'Ce fichier ne vient pas de PharaOS.',
+  notJson: 'Ce fichier est illisible. Ce n’est pas une sauvegarde de Terre Noire.',
+  notOurs: 'Ce fichier ne vient pas de Terre Noire.',
   tooNew: 'Cette sauvegarde vient d’une version plus récente du jeu. Mettez le jeu à jour pour l’ouvrir.',
   tooOld: 'Cette sauvegarde vient d’une version trop ancienne, que le jeu ne sait plus lire.',
   damaged: 'Cette sauvegarde est abîmée. Exportez-la de nouveau si vous avez encore l’original.',
