@@ -111,7 +111,7 @@ une explication.
 Objectif : au moins 60 images par seconde avec 1 000 marcheurs, sur le Mac de Max, dans une fenêtre
 visible.
 
-**Objectif atteint.** Mesure faite par Max sur son Mac, avec la version `a9e104c` :
+**Objectif atteint.** Mesure faite par Max sur son Mac, avec la version `24094c9` :
 
 | Mesure | Valeur |
 |---|---|
